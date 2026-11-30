@@ -156,7 +156,7 @@ function setup(newSeed){
    sunlight[i]=clamp(.5+.5*Math.cos(y/H*Math.PI*2),.08,1);
  }
  v11Context={W,H,pos,nutrition,clans,cities,agents,step:0,
-  cityNear:a=>E11.cityNear(a,v11Context)};
+  life:L14,civics:C14,cityNear:a=>E11.cityNear(a,v11Context)};
  for(let i=0;i<11;i++)clans.push(createClan(i));
  for(let i=0;i<125;i++)organism(null,clans[i%11]);
  addEvent('start','125 unika organismer skapades i elva geografiska grupper.');
@@ -921,7 +921,7 @@ function restoreSnapshot(s){
  L14=V14Lives.create(seed);L14.restore(s.lifeState);
  C14=V14Civics.create();C14.restore(s.civicState,cities);
  v11Context={W,H,pos,nutrition,clans,cities,agents,step,
-  cityNear:a=>E11.cityNear(a,v11Context)};
+  life:L14,civics:C14,cityNear:a=>E11.cityNear(a,v11Context)};
 }
 function integrity(){
  let uniq=true,hasBio=true,validLinks=true,distinctBrains=true;
