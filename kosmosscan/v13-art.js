@@ -5,6 +5,7 @@
 */
 (function(root){
 'use strict';
+const TAU=Math.PI*2;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const hash=n=>{let v=(n|0)>>>0;v=Math.imul(v^(v>>>16),0x7feb352d);v=Math.imul(v^(v>>>15),0x846ca68b);return(v^(v>>>16))>>>0;};
 const hue=(h,s=36,l=51)=>'hsl('+Math.round(h)+','+s+'%,'+l+'%)';
@@ -176,7 +177,7 @@ function makeOrganism(data){
   if(!['membrane','sail','fin','feather','float'].includes(type))continue;
   const x=(n.x||0)*f,y=(n.y||0)*f,px=(parent.x||0)*f,py=(parent.y||0)*f;
   poly(ctx,[[px,py],[x+f*.08,y-f*.20],[x-f*.13,y+f*.20]],
-    hue((n.hue??color)+19,44,52)+'9c');
+    'hsla('+((n.hue??color)+19)+',44%,52%,0.64)');
  }
  // Branches become continuous anatomical structures, not disconnected dots
  for(let i=1;i<nodes.length;i++){
