@@ -202,7 +202,7 @@ function create(random,genetics){
    let carrier=null,score=Infinity;
    for(let k=0;k<32;k++){
     const candidate=w.agents[roster.length?roster[(R()*roster.length)|0]-1:(R()*w.agents.length)|0];
-    if(!candidate||candidate.clan!==clan.id||candidate.deliveryId||candidate.energy<.1)continue;
+    if(!candidate||candidate.clan!==clan.id||candidate.deliveryId||candidate.tradeJobId||candidate.energy<.1)continue;
     const d=distance(candidate,city);
     if(d<score){carrier=candidate;score=d;}
    }
@@ -221,7 +221,7 @@ function create(random,genetics){
  }
  // Only a genuinely constructed road makes travel faster.
  function roadEffect(a){
-  if(!a.deliveryId||!roads.length)return 1;
+  if((!a.deliveryId&&!a.tradeJobId)||!roads.length)return 1;
   let factor=1;
   for(let i=roads.length-1;i>=0&&i>=roads.length-230;i--){
    const r=roads[i],vx=r.x2-r.x1,vy=r.y2-r.y1;
