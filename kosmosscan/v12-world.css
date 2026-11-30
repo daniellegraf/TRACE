@@ -103,3 +103,36 @@
  .desktop-hint{display:inline}
  .mobile-hint{display:none}
 }
+
+
+/* KOSMOSSCAN / Time warp — target is not claimed to be achieved speed. */
+.playback select{
+ appearance:none;-webkit-appearance:none;
+ border:1px solid #799b7a;border-radius:6px;color:#edfac9;
+ background:#203b35;padding:9px 23px 9px 12px;
+ font:700 12px 'Space Mono',monospace;
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23deefc0' stroke-width='1.8'/%3E%3C/svg%3E");
+ background-repeat:no-repeat;background-position:right 7px center;
+ cursor:pointer;max-width:107px
+}
+.playback select:focus-visible{outline:2px solid #daedb7;outline-offset:3px}
+.playback #speedBtn.turbo-button{background:#d5dfa4;color:#163229;border-color:#cfe29d;font-weight:800}
+.playback #speedBtn.turbo-button:hover{background:#f0f3bc}
+.playback .speed-actual{
+ color:#d5e0bb;font:700 10px 'Space Mono',monospace;
+ background:#213833;border:1px solid #466a5d;
+ padding:8px 10px;border-radius:6px;min-width:132px;text-align:center;
+}
+@media(max-width:1060px){
+ .playback{gap:7px;flex-wrap:wrap;width:100%;padding:9px 2px 12px;justify-content:center}
+ .playback select{min-width:86px;padding:8px 21px 8px 10px}
+ .playback .speed-actual{font-size:9px;min-width:0}
+}
+@media(max-width:690px){
+ .playback{gap:6px 8px}
+ .playback label[for="timeScaleSelect"]{font-size:10px;letter-spacing:0}
+ .playback input#seedInput{width:88px;padding:7px 8px}
+ .playback select{max-width:106px}
+ .playback button{padding:9px 10px;font-size:10px}
+ .playback .speed-actual{flex-basis:100%;padding:5px 8px;border:0;background:transparent}
+}
