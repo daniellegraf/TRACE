@@ -707,6 +707,7 @@ function render(){
  }
  const summaries=visibleCities.map(c=>{
   const summary=siteSummary(c);
+  summary.assetCount=(c.assets||[]).length;
   summary.assets=(c.assets||[]).slice(-180).map(a=>({
    id:a.id,kind:a.kind,x:a.x,y:a.y,modules:a.modules?.length||0,capacity:a.capacity||1,
    author:a.author||null,title:a.title||''
@@ -715,7 +716,7 @@ function render(){
    id:p.id,kind:p.kind,title:p.title,x:p.x,y:p.y,
    progress:Math.max(0,Math.min(1,(p.work||0)/Math.max(1,p.required||1)))
   }));
-  summary.radius=Math.min(13,2.1+Math.sqrt(Math.max(1,summary.assets.length))*0.37);
+  summary.radius=Math.min(13,2.1+Math.sqrt(Math.max(1,summary.assetCount))*0.37);
   return summary;
  });
  const v11=E11.view({agents});
@@ -907,6 +908,8 @@ onmessage=event=>{
   postMessage({type:'societyDetail',data});
  }else if(m.type==='inspectSpecies'){
   postMessage({type:'speciesDetail',data:E11.inspectSpecies(m.id,{agents})});
+ }else if(m.type==='inspectTaxon'){
+  postMessage({type:'taxonDetail',data:E11.inspectTaxon(m.id)});
  }else if(m.type==='inspectCitizen'){
   const a=agents[(+m.id||1)-1];
   postMessage({type:'citizenDetail',person:a?{
