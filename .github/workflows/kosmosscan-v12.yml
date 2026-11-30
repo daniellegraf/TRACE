@@ -21,3 +21,4 @@ jobs:
           node kosmosscan/tests/v12-smoke.cjs
           node kosmosscan/tests/v13-regression.cjs
           node kosmosscan/tests/v13-ui-follow.cjs
+          node kosmosscan/tests/v13-ecology-longrun.cjs
