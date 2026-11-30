@@ -137,30 +137,100 @@ function create(random,genetics){
   }
   decisions++;
  }
+ // Terrain-aware A* over the actual 180 x 112 simulated landscape.
+ // A constructed road is an authentic object; the path has a real length
+ // and real travel-speed effect. No synthetic straight connection lines.
+ function routeBetween(from,to,w){
+  const W=w.W,H=w.H;
+  const sx=clamp(Math.round(from.x),0,W-1),sy=clamp(Math.round(from.y),0,H-1);
+  const gx=clamp(Math.round(to.x),0,W-1),gy=clamp(Math.round(to.y),0,H-1);
+  const n=W*H,start=sx+sy*W,goal=gx+gy*W;
+  const cost=new Float32Array(n),parent=new Int32Array(n),visited=new Uint8Array(n);
+  cost.fill(Infinity);parent.fill(-1);cost[start]=0;
+  let heap=[],order=0;
+  const push=(id,f)=>{
+   let i=heap.length;heap.push({id,f,tie:order++});
+   while(i>0){const p=(i-1)>>1;if(heap[p].f<=f)break;heap[i]=heap[p];i=p;}
+   heap[i]={id,f,tie:order++};
+  };
+  const pop=()=>{
+   if(!heap.length)return null;
+   const top=heap[0],last=heap.pop();if(!heap.length)return top;
+   let i=0;
+   while(true){
+    let c=2*i+1;if(c>=heap.length)break;
+    if(c+1<heap.length&&heap[c+1].f<heap[c].f)c++;
+    if(last.f<=heap[c].f)break;
+    heap[i]=heap[c];i=c;
+   }
+   heap[i]=last;return top;
+  };
+  const heuristic=(x,y)=>Math.hypot(gx-x,gy-y);
+  push(start,heuristic(sx,sy));
+  const neighbors=[[-1,0,1],[1,0,1],[0,-1,1],[0,1,1],
+   [-1,-1,1.414],[1,-1,1.414],[-1,1,1.414],[1,1,1.414]];
+  let expanded=0;
+  while(heap.length&&expanded<13000){
+   const current=pop(),i=current.id;if(visited[i])continue;
+   visited[i]=1;expanded++;if(i===goal)break;
+   const x=i%W,y=(i/W)|0;
+   for(const [dx,dy,mult] of neighbors){
+    const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=W||ny>=H)continue;
+    const j=nx+ny*W;if(visited[j])continue;
+    const kind=w.terrain[j],wet=w.water[j];
+    const crossing=kind===0?8.2:kind===3?2.45:kind===2?1.5:1;
+    const slope=kind===3?1.18:1;
+    const weight=mult*(crossing+slope*.12+(wet>.88?1.4:0));
+    const proposed=cost[i]+weight;
+    if(proposed>=cost[j])continue;
+    parent[j]=i;cost[j]=proposed;push(j,proposed+heuristic(nx,ny));
+   }
+  }
+  if(!visited[goal])return[[from.x,from.y],[to.x,to.y]];
+  const reverse=[],seen=new Set();let cur=goal;
+  while(cur!==-1&&!seen.has(cur)&&reverse.length<25000){
+   seen.add(cur);reverse.push([cur%W,(cur/W)|0]);
+   if(cur===start)break;cur=parent[cur];
+  }
+  reverse.reverse();
+  if(reverse.length<2)return[[from.x,from.y],[to.x,to.y]];
+  const simplified=[[from.x,from.y]];
+  let lastDir=null;
+  for(let i=1;i<reverse.length-1;i++){
+   const prev=reverse[i-1],next=reverse[i],dir=[
+     Math.sign(next[0]-prev[0]),Math.sign(next[1]-prev[1])].join(':');
+   if(lastDir!==null&&dir!==lastDir)simplified.push(prev);
+   lastDir=dir;
+  }
+  simplified.push([to.x,to.y]);
+  return simplified;
+ }
  function roadFor(city,w){
   if(!city)return null;
   const other=w.cities.filter(x=>x.id!==city.id&&x.clan===city.clan)
    .sort((a,b)=>distance(a,city)-distance(b,city))[0];
-  // Without a second city, build a useful local connection to an actual
-  // productive terrain cell. Never pick an arbitrary decorative endpoint.
   let destination=null,quality=-Infinity;
-  if(!other){for(let k=0;k<36;k++){
+  if(!other){
+   for(let k=0;k<36;k++){
     const angle=k*Math.PI/18,r=6+(k%5)*1.5;
     const x=clamp(city.x+Math.cos(angle)*r,0,w.W-1);
     const y=clamp(city.y+Math.sin(angle)*r,0,w.H-1);
-    const j=w.pos(x,y),q=(w.terrain[j]>=2?.8:.1)+(w.nutrition[j]||0)+
-      (w.water[j]||0)*.2;
+    const j=w.pos(x,y),q=(w.terrain[j]>=2?.8:.1)+(w.nutrition[j]||0)+(w.water[j]||0)*.2;
     if(q>quality){quality=q;destination={x,y,id:null};}
-  }}
+   }
+  }
   const end=other||destination;
+  if(!end)return null;
   if(other&&roads.some(x=>(x.from===city.id&&x.to===other.id)||(x.from===other.id&&x.to===city.id)))return null;
+  const polyline=routeBetween(city,end,w);
+  let length=0;for(let i=1;i<polyline.length;i++)
+    length+=Math.hypot(polyline[i][0]-polyline[i-1][0],polyline[i][1]-polyline[i-1][1]);
   const road={id:++nextRoad,from:city.id,to:end.id||null,
    x1:city.x,y1:city.y,x2:end.x,y2:end.y,
-   capacity:Math.max(1,city.level),length:distance(city,end),built:w.step,
-   usage:0};
+   polyline,capacity:Math.max(1,city.level),length,built:w.step,usage:0};
   roads.push(road);if(roads.length>1600)roads=roads.slice(-1600);
   history.push({step:w.step,type:'road',city:city.id,id:road.id,
-   text:'En faktisk transportförbindelse byggdes från '+city.name});
+   text:'Terränganpassad transportförbindelse byggdes från '+city.name+' ('+Math.round(length)+' km modellavstånd)'});
   return road;
  }
  function complete(asset,project,city,clan,w,actor){
@@ -224,10 +294,15 @@ function create(random,genetics){
   if((!a.deliveryId&&!a.tradeJobId)||!roads.length)return 1;
   let factor=1;
   for(let i=roads.length-1;i>=0&&i>=roads.length-230;i--){
-   const r=roads[i],vx=r.x2-r.x1,vy=r.y2-r.y1;
-   const t=clamp(((a.x-r.x1)*vx+(a.y-r.y1)*vy)/Math.max(.01,vx*vx+vy*vy),0,1);
-   const dx=a.x-r.x1-t*vx,dy=a.y-r.y1-t*vy;
-   if(dx*dx+dy*dy<3.2){r.usage++;factor=Math.min(1.45,1.17+r.capacity*.035);break;}
+   const r=roads[i],segments=r.polyline||[[r.x1,r.y1],[r.x2,r.y2]];
+   let onRoad=false;
+   for(let k=1;k<segments.length;k++){
+    const p=segments[k-1],q=segments[k],vx=q[0]-p[0],vy=q[1]-p[1];
+    const t=clamp(((a.x-p[0])*vx+(a.y-p[1])*vy)/Math.max(.01,vx*vx+vy*vy),0,1);
+    const dx=a.x-p[0]-t*vx,dy=a.y-p[1]-t*vy;
+    if(dx*dx+dy*dy<3.2){onRoad=true;break;}
+   }
+   if(onRoad){r.usage++;factor=Math.min(1.45,1.17+r.capacity*.035);break;}
   }
   return factor;
  }
