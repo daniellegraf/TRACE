@@ -203,6 +203,7 @@ function buildingLocation(city,asset){
  return {x:city.x+(Number(asset.x)||0)*r,y:city.y+(Number(asset.y)||0)*r};
 }
 function buildingDraw(city,a,p,scale){
+ if(window.KosmosArtV13){window.KosmosArtV13.building(ctx,city,a,p,scale);return;}
  const kind=a.kind||'dwelling';const base=palette[kind]||'#cbbea1';
  const h=hash((a.id||1)*13+(a.modules||0)*17+(city.style||0)*37);
  const tall=kind==='observatory'||kind==='communication'||kind==='power'||kind==='factory';
@@ -304,7 +305,11 @@ function drawCreatures(now){
   const p=coord(a.x,a.y);
   if(!inScreen(p,30)||a.alpha<.03)continue;
   ctx.save();ctx.globalAlpha=a.alpha;
-  const nodes=a.data.nodes||[],sz=clamp(1.5+view.zoom*.45,2,13),hue=a.data.color||185;
+  const nodes=a.data.nodes||[],sz=clamp(2+view.zoom*1.72,3,33),hue=a.data.color||185;
+  if(window.KosmosArtV13){
+   window.KosmosArtV13.organism(ctx,a.data,p,sz,now,id===followAgentId);
+   ctx.restore();continue;
+  }
   ctx.translate(p.x,p.y);ctx.rotate(a.data.heading||0);
   if(view.zoom<4||nodes.length<2){
    const count=clamp(3+Math.floor((a.data.segments||1)/4),3,9);
@@ -454,6 +459,11 @@ function showOrganism(agent){
  const rows=[['Biologisk art',em.speciesId||'—'],
  ['Underartsgren',em.lineage?.at(-1)?.path||'—'],['Släktlinje',agent.lineage],['Genetiska moduler',agent.genome?.development?.length||0],['Segment',agent.body?.segments],['Sensorer',agent.body?.eyes],['Rörelseorgan',agent.body?.appendages],['Aktuellt mål',em.cognition?.goal||'—'],['Samhällsroll',agent.agency?.role??'—'],['Energi',Number(agent.fitness||0).toFixed(2)]];
  for(const [k,v] of rows)out.append(detailValue(k,v));
+ const btn=document.createElement('button');btn.className='detail-button';
+ btn.textContent=followAgentId===agent.id?'◎ SLUTA FÖLJA':'◎ FÖLJ DENNA INDIVID';
+ btn.onclick=()=>followAgentId===agent.id?(stopFollowingIndividual(),announce('Individföljning avslutad')):
+   followIndividual(agent.id,sampleMap.get(agent.id)?.x,sampleMap.get(agent.id)?.y);
+ out.append(btn);
  const title=document.createElement('h3');title.textContent='INDIVIDUELL HISTORIA';out.append(title);
  for(const entry of (em.episodes||[]).slice(-8).reverse()){
   const p=document.createElement('p');p.textContent='T+'+entry.step+' · '+entry.kind;out.append(p);
@@ -590,7 +600,7 @@ function openPanel(p){
 }
 function initWorker(supplied,restore){
  worker?.terminate();worker=new Worker('./life-worker-v9.js');
- seed=Number(supplied)>>>0||119073;sampleMap.clear();frame=null;geography=null;terrainCanvas=null;centered=false;
+ seed=Number(supplied)>>>0||119073;sampleMap.clear();window.KosmosArtV13?.clear();frame=null;geography=null;terrainCanvas=null;centered=false;
  selectedCity=null;selectedAgent=null;followAgentId=0;cameraOverride=false;follow=true;paused=false;
  $('seedInput').value=seed;$('seedLabel').textContent='FRÖ '+seed;
  $('inspector').classList.add('hidden');
