@@ -46,8 +46,11 @@ function resize(){
 }
 window.addEventListener('resize',resize,{passive:true});
 function viewRect(){
- let aspect=size.w/size.h;
- const baseW=Math.max(W,H*aspect);
+ // COVER, never CONTAIN: a portrait screen sees one cropped but seamless
+ // part of the actual simulation, rather than three identical continents.
+ // Both axes use the SAME world-to-screen scale; never stretch terrain.
+ const aspect=Math.max(.1,size.w/Math.max(1,size.h));
+ const baseW=Math.min(W,H*aspect);
  return{w:baseW/view.zoom,h:baseW/aspect/view.zoom};
 }
 function coord(x,y){
@@ -59,8 +62,11 @@ function unproject(px,py){
 }
 function clampCamera(obj){
  obj.zoom=clamp(obj.zoom,1,18);
- const vw=Math.max(W,H*(size.w/size.h))/obj.zoom;
- const vh=vw/(size.w/size.h);
+ const aspect=Math.max(.1,size.w/Math.max(1,size.h));
+ const vw=Math.min(W,H*aspect)/obj.zoom;
+ const vh=vw/aspect;
+ // Clamping to real terrain bounds ensures even animated camera positions
+ // cannot expose undefined geography around the single actual world tile.
  obj.x=vw>=W?W/2:clamp(obj.x,vw/2,W-vw/2);
  obj.y=vh>=H?H/2:clamp(obj.y,vh/2,H-vh/2);
  return obj;
@@ -232,16 +238,11 @@ function drawTerrain(){
  ctx.fillStyle='#284949';ctx.fillRect(0,0,size.w,size.h);
  const atlas=terrainLOD?.getOverview()||terrainCanvas;
  if(!atlas)return;
- const tl=coord(0,0),br=coord(W,H),bw=br.x-tl.x,bh=br.y-tl.y;
+ const tl=coord(0,0),br=coord(W,H);
  ctx.imageSmoothingEnabled=true;
- // The actual V13 simulation uses periodic x/y coordinates. Repeating
- // its *real* terrain at the panorama's edges is a genuine toroidal view,
- // not an invented neighboring continent or foggy empty margin.
- const minX=Math.max(-4,Math.floor(-tl.x/bw)),maxX=Math.min(4,Math.ceil((size.w-tl.x)/bw));
- const minY=Math.max(-4,Math.floor(-tl.y/bh)),maxY=Math.min(4,Math.ceil((size.h-tl.y)/bh));
- for(let tx=minX;tx<maxX;tx++)for(let ty=minY;ty<maxY;ty++){
-  ctx.drawImage(atlas,tl.x+tx*bw,tl.y+ty*bh,bw,bh);
- }
+ // One physical world => one rendered atlas. Use viewport COVER projection
+ // and camera panning, not periodic visual copies at x1.0.
+ ctx.drawImage(atlas,tl.x,tl.y,br.x-tl.x,br.y-tl.y);
 }
 function inScreen(p,margin=60){return p.x>=-margin&&p.x<size.w+margin&&p.y>=-margin&&p.y<size.h+margin}
 function lighten(hex,delta){
@@ -583,31 +584,24 @@ function paint(now){
  drawDensity();
  const ordered=(frame?.sites||[]).slice().sort((a,b)=>
   (a.assetCount||0)-(b.assetCount||0));
- const bw=coord(W,0).x-coord(0,0).x;
- // Display real toroidally wrapped cities/roads near world edges, avoiding
- // a central 40% map surrounded by empty solid-color desktop bands.
- const left=coord(0,0).x;
- const minTile=view.zoom<1.6?Math.max(-3,Math.floor(-left/bw)):0;
- const maxTile=view.zoom<1.6?Math.min(3,Math.ceil((size.w-left)/bw)-1):0;
  const isPlanet=view.zoom<=2.4&&!!window.KosmosPlanetV14;
  deferredCityLabels.length=0;
  const worldSites=[];
- for(let shift=minTile;shift<=maxTile;shift++){
-  ctx.save();ctx.translate(shift*bw,0);
-  drawRoads();drawCooperation();
-  if(isPlanet){
-   for(const city of ordered){
-    const p=coord(city.x,city.y),x=p.x+shift*bw;
-    if(x < -100||x > size.w+100||p.y < -100||p.y > size.h+100)continue;
-    worldSites.push({city,x,y:p.y});
-   }
-  }else{
-   for(const city of ordered)drawCity(city);
+ // Roads, trade, buildings and agent markers share exactly one projection;
+ // removing repeated cities is as important as removing repeated terrain.
+ drawRoads();drawCooperation();
+ if(isPlanet){
+  for(const city of ordered){
+   const p=coord(city.x,city.y);
+   if(p.x < -100||p.x > size.w+100||p.y < -100||p.y > size.h+100)continue;
+   worldSites.push({city,x:p.x,y:p.y});
   }
-  drawTraffic();ctx.restore();
+  drawPlanetSettlements(worldSites,now);
+ }else{
+  for(const city of ordered)drawCity(city);
+  drawCityNames();
  }
- if(isPlanet)drawPlanetSettlements(worldSites,now);
- else drawCityNames();
+ drawTraffic();
  drawCreatures(now);
  }catch(error){
   if(renderErrors++<4)console.error('KOSMOSSCAN map render:',error);
@@ -1141,7 +1135,7 @@ canvas.addEventListener('pointermove',e=>{
   const midX=(pair[0].x+pair[1].x)*.5,midY=(pair[0].y+pair[1].y)*.5;
   const length=Math.max(1,Math.hypot(pair[0].x-pair[1].x,pair[0].y-pair[1].y));
   const z=clamp(pinch.zoom*length/pinch.distance,1,18);
-  const aspect=size.w/size.h,vw=Math.max(W,H*aspect)/z;
+  const aspect=size.w/size.h,vw=Math.min(W,H*aspect)/z;
   target.zoom=z;
   target.x=pinch.anchor.x+(size.w*.5-midX)/size.w*vw;
   target.y=pinch.anchor.y+(size.h*.5-midY)/size.h*(vw/aspect);
