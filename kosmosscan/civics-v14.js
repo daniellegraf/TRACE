@@ -7,6 +7,7 @@
 'use strict';
 function create(){
  let next=0,finished=0,partnerships=0,knowledgeTransferred=0;
+ let nextCase=0,resolvedCases=0;const cases=[];
  const organizations=[],links=new Map(),index=new Map();
  const purpose={academy:'education',archive:'education',
   clinic:'care',council:'governance',exchange:'trade',
@@ -71,6 +72,52 @@ function create(){
    org.knowledgeShared++;
   }
   if(org.type==='logistics'&&actor.tradeJobId)org.deliveries++;
+  // Mediation is performed by an actual civic worker, not a time trigger.
+  if(org.type==='governance'&&action==='debate'){
+   const pending=cases.find(k=>k.status==='open'&&k.cityId===city.id&&
+    k.parties.every(id=>id!==actor.id));
+   if(pending){
+    pending.status='mediated';pending.mediator=actor.id;
+    pending.closed=w.step;pending.outcome='negotiated project priorities';
+    resolvedCases++;
+    const clan=w.clans[city.clan];
+    if(clan)clan.trust=Math.min(1,(clan.trust||0)+.001);
+    if(w.life?.record){
+     w.life.record(actor,'mediation',w.step,
+      'Mediated documented construction disagreement #'+pending.id,
+      {caseId:pending.id,projectId:pending.projectId,cityId:city.id},4);
+     for(const id of pending.parties){
+      const person=w.agents[id-1];
+      if(person)w.life.record(person,'dispute-resolution',w.step,
+       'Dispute #'+pending.id+' was mediated by #'+actor.id,
+       {caseId:pending.id,mediator:actor.id},2);
+     }
+    }
+   }
+  }
+ }
+ function dispute(w,actor,city,project,reason){
+  if(!actor||!city||!project)return null;
+  const council=(index.get(city.id)||[]).find(o=>o.type==='governance');
+  if(!council)return null;
+  const founder=project.founder;
+  if(!founder||founder===actor.id||!w.agents[founder-1])return null;
+  const duplicate=cases.find(k=>k.cityId===city.id&&k.projectId===project.id&&
+   k.status==='open'&&k.parties.includes(actor.id));
+  if(duplicate)return duplicate;
+  const item={id:++nextCase,cityId:city.id,institutionId:council.id,
+   projectId:project.id,opened:w.step,status:'open',parties:[actor.id,founder],
+   reason:reason||'construction resource dispute',mediator:null,closed:null,
+   outcome:null};
+  cases.push(item);
+  if(w.life?.record)for(const id of item.parties){
+   const person=w.agents[id-1];
+   if(person)w.life.record(person,'dispute',w.step,
+    'Disputed construction project #'+project.id,
+    {caseId:item.id,otherId:id===actor.id?founder:actor.id,
+     cityId:city.id,reason:item.reason},3);
+  }
+  return item;
  }
  function traded(w,trade,actor){
   if(!trade||trade.from===trade.to)return;
@@ -111,7 +158,8 @@ function create(){
   return{totalInstitutions:organizations.length,byKind,
    workers:organizations.reduce((n,o)=>n+o.memberIds.length,0),
    institutionalActions:organizations.reduce((n,o)=>n+o.workCount,0),
-   partnerships,completedTrades:[...links.values()].reduce((n,l)=>n+l.trades,0),
+   partnerships,reportedDisputes:cases.length,resolvedDisputes:resolvedCases,
+   completedTrades:[...links.values()].reduce((n,l)=>n+l.trades,0),
    knowledgeTransferred,
    // Bounded (stable) snapshots; no giant organization archives in each frame.
    institutions:organizations.slice(-25).map(o=>({
@@ -119,19 +167,23 @@ function create(){
     founded:o.founded,facilities:o.facilities?.length||1,
     members:o.memberIds.length,workCount:o.workCount,
     capacity:o.capacity,knowledgeShared:o.knowledgeShared})),
+   recentCases:cases.slice(-15).map(k=>({...k})),
    links:[...links.values()].slice(-45).map(l=>({...l,goods:{...l.goods},
     participants:l.participants.slice(-5)}))};
  }
  function forCity(id){
   return{institutions:(index.get(id)||[]).map(o=>({...o,memberIds:o.memberIds.slice(-30)})),
-   partnerships:[...links.values()].filter(l=>l.from===id||l.to===id)};
+   partnerships:[...links.values()].filter(l=>l.from===id||l.to===id),
+   cases:cases.filter(k=>k.cityId===id).slice(-20)};
  }
- function snapshot(){return{version:1,next,finished,partnerships,knowledgeTransferred,
-  organizations,links:[...links]};}
+ function snapshot(){return{version:2,next,finished,partnerships,knowledgeTransferred,
+  nextCase,resolvedCases,cases,organizations,links:[...links]};}
  function restore(s,cities){
   if(!s)return;
   next=s.next||0;finished=s.finished||0;partnerships=s.partnerships||0;
   knowledgeTransferred=s.knowledgeTransferred||0;
+  nextCase=s.nextCase||0;resolvedCases=s.resolvedCases||0;
+  cases.length=0;cases.push(...(s.cases||[]));
   organizations.length=0;organizations.push(...(s.organizations||[]));
   links.clear();for(const [k,v] of s.links||[])links.set(k,v);
   index.clear();
@@ -142,7 +194,7 @@ function create(){
   for(const city of cities||[])city.organizations??=
    (index.get(city.id)||[]).map(o=>o.id);
  }
- return{constructed,work,traded,overview,forCity,snapshot,restore};
+ return{constructed,work,dispute,traded,overview,forCity,snapshot,restore};
 }
 root.V14Civics={create};
 })(typeof self!=='undefined'?self:globalThis);
