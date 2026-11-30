@@ -169,9 +169,9 @@ function create(random){
  }
  function worldCanLog(w){return typeof w.addEvent==='function'}
  function deriveNeed(city,c){
-  const count=Math.max(1,c.members),homes=city.homes||0,food=c.resources.food,mat=c.resources.material;
+  const count=Math.max(1,city.registeredPopulation||Math.floor(c.members/Math.max(1,c.cities.length))),homes=city.homes||0,food=c.resources.food,mat=c.resources.material;
   return{
-   shelter:clamp((count/Math.max(1,c.cities.length)-homes*6)/95,.15,1.4),
+   shelter:clamp((count-homes*6)/95,.015,1.4),
    food:clamp((45-food)/40,.16,1.4),
    material:clamp((50-mat)/40,.16,1.4),
    knowledge:.48/(1+(city.library||0)*.2),
@@ -492,7 +492,7 @@ function exploration(a,c,city,w){
    const most=Object.entries(p.actionsPerformed).sort((a,b)=>b[1]-a[1])[0];
    if(most&&most[1]>=6)p.profession=WORKS[most[0]]||p.profession;
    p.workplace=city?.id||null;
-   w.life?.work(a,action,p,city,w.step);
+   w.life?.work(a,action,p,city,w.step,w);
    w.civics?.work(a,action,city,p,w);
    switch(action){
     case 'study':study(a,c,city,w);break;
