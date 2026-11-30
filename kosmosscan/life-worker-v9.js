@@ -234,8 +234,14 @@ function shapeThought(a,n,food){
 }
 function cycleStart(){
  buildSpatial();cycle={index:0,total:agents.length};
- for(let i=0;i<SIZE;i++)if((i&3)===0){
-  nutrition[i]=clamp(nutrition[i]+.003*(soil(i%W,(i/W)|0)-nutrition[i]),0,1);
+ // V13 resource-recovery fix: the old modulo condition regenerated
+ // only 25% of world cells, silently starving all other ecological regions.
+ // Every cell now recovers according to its real sunlight/water/soil niche.
+ for(let i=0;i<SIZE;i++){
+  const base=soil(i%W,(i/W)|0);
+  const primary=clamp(base*(.55+sunlight[i]*.32+water[i]*.26),.05,1);
+  const recovery=.0038*(.43+.57*sunlight[i])*(.55+.45*water[i]);
+  nutrition[i]=clamp(nutrition[i]+recovery*(primary-nutrition[i]),0,1);
   signal[i]*=.955;
  }
 }
