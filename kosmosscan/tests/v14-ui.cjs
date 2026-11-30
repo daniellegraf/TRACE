@@ -45,6 +45,7 @@ class WorkerMock{
  terminate(){}
 }
 const source={art:fs.readFileSync(path.join(root,'v13-art.js'),'utf8'),
+ terrain:fs.readFileSync(path.join(root,'v15-terrain.js'),'utf8'),
  planet:fs.readFileSync(path.join(root,'v14-planet.js'),'utf8'),
  ui:fs.readFileSync(path.join(root,'v12-world.js'),'utf8')};
 const context=vm.createContext({
@@ -57,6 +58,8 @@ const context=vm.createContext({
 });
 vm.runInContext(source.art,context,{filename:'v13-art.js'});
 vm.runInContext(source.planet,context,{filename:'v14-planet.js'});
+vm.runInContext(source.terrain,context,{filename:'v15-terrain.js'});
+assert(window.KosmosTerrainV15,'Multiresolution habitat renderer loaded before main observer');
 assert(window.KosmosArtV13&&window.KosmosPlanetV14,'Organism and city atlas renderers load');
 vm.runInContext(source.ui,context,{filename:'v12-world.js'});
 assert(sent.some(m=>m.type==='start'),'App creates its initial universe');
@@ -128,7 +131,20 @@ worker.onmessage({data:{type:'organismDetail',agent:{
 assert(elById.get('inspectorBody').children.length>=20,
  'A real organism with recorded events must open a substantial biography');
 assert(frames.length>0,'World rendering continues after biography inspection');
+const down=listener.get('worldCanvas:pointerdown');
+const move=listener.get('worldCanvas:pointermove');
+const up=listener.get('worldCanvas:pointerup');
+assert(typeof down==='function'&&typeof move==='function'&&typeof up==='function',
+ 'Map supports multi-touch pointer events');
+const zoomBefore=sent.filter(m=>m.type==='camera').at(-1)?.view.zoom||1;
+down({pointerId:1,clientX:140,clientY:190});
+down({pointerId:2,clientX:260,clientY:190});
+move({pointerId:2,clientX:340,clientY:190});
+up({pointerId:2,clientX:340,clientY:190});
+up({pointerId:1,clientX:140,clientY:190});
+const zoomAfter=sent.filter(m=>m.type==='camera').at(-1)?.view.zoom||1;
+assert(zoomAfter>zoomBefore,'Pinch gesture increases actual camera zoom');
 console.log(JSON.stringify({result:'PASS',followingOrganism:12,
  followCamera:latest,cameraMessages:sent.filter(x=>x.type==='camera').length,
- cityAtlas:window.KosmosPlanetV14.size>0,randomLife:true,
+ cityAtlas:window.KosmosPlanetV14.size>0,terrainV15:true,pinchZoom:true,randomLife:true,
  biography:true,renderLoopContinuing:true},null,2));
