@@ -11,7 +11,7 @@ const colors=['#325b53','#577c5c','#9c9b69','#746e52','#8a987e','#688f94'];
 let worker=null,frame=null,geography=null,terrainCanvas=null,paused=false,fast=false,seed=119073,active=false;
 let selectedCity=null,selectedAgent=null,detail=null,worldZoom=1;
 let view={x:90,y:56,zoom:1},target={x:90,y:56,zoom:1};
-let dragging=false,moved=false,down=null,dragStart=null,cameraOverride=false,follow=false;
+let dragging=false,moved=false,down=null,dragStart=null,cameraOverride=false,follow=true;
 let show={buildings:true,roads:true,life:true,traffic:true,labels:true};
 let sampleMap=new Map(),sampleAt=0,lastPaint=0,lastMetrics=0,lastDetails=0;
 let size={w:1,h:1,dpr:1},toastTimer=null,centered=false,overviewUpdate=0;
@@ -545,7 +545,7 @@ function openPanel(p){
 function initWorker(supplied,restore){
  worker?.terminate();worker=new Worker('./life-worker-v9.js');
  seed=Number(supplied)>>>0||119073;sampleMap.clear();frame=null;geography=null;terrainCanvas=null;centered=false;
- selectedCity=null;selectedAgent=null;cameraOverride=false;follow=false;paused=false;
+ selectedCity=null;selectedAgent=null;cameraOverride=false;follow=true;paused=false;
  $('seedInput').value=seed;$('seedLabel').textContent='FRÖ '+seed;
  $('inspector').classList.add('hidden');
  worker.onerror=e=>{announce('Kunde inte starta simulationsmotorn.');$('runState').textContent='MOTORFEL';};
@@ -558,6 +558,13 @@ function initWorker(supplied,restore){
   else if(msg.type==='frame'){
    frame=msg;updateSpecimens(msg);
    if(!centered&&geography){centerOnLife();}
+   // Re-center after real settlements emerge, not forever on a founder's
+   // earlier resource field. User pans automatically disable follow mode.
+   if(follow&&!cameraOverride&&(frame.sites||[]).length){
+    const top=(frame.sites||[]).slice().sort((a,b)=>(b.assetCount||0)-(a.assetCount||0))[0];
+    const dx=Math.abs(target.x-top.x),dy=Math.abs(target.y-top.y);
+    if(dx>23||dy>18)centerOnLife();
+   }
    if(follow&&(frame.sites||[]).length){
     const focus=(frame.sites||[]).slice().sort((a,b)=>(b.assets?.length||0)-(a.assets?.length||0))[0];
     target.x=focus.x;target.y=focus.y;clampCamera(target);
