@@ -44,6 +44,7 @@
   <button class="viewtab active" data-panel="overview">◈ ÖVERSIKT</button>
   <button class="viewtab" data-panel="cities">▥ STÄDER</button>
   <button class="viewtab" data-panel="species">❃ ARTER</button>
+  <button class="viewtab" data-panel="ecology">♣ EKOLOGI</button>
   <button class="viewtab" data-panel="economy">⇄ EKONOMI</button>
   <button class="viewtab" data-panel="history">◷ HISTORIA</button>
   <div class="playback"><label for="seedInput">FRÖ</label><input id="seedInput" inputmode="numeric" type="number" value="119073" min="1"><button id="pauseBtn">Ⅱ PAUSA</button><button id="speedBtn">▶▶ ×4</button></div>
@@ -61,6 +62,17 @@
  </section>
  <section class="pane" data-pane="cities"><div class="section-head"><div><h2>LEVANDE STÄDER</h2><p>Verkliga byggnader och arbeten, inte symboliska kluster</p></div></div><div id="cityList" class="object-grid"></div></section>
  <section class="pane" data-pane="species"><div class="section-head"><div><h2>EVOLUTIONENS SLÄKTTRÄD</h2><p>Faktiska uppkomna arter · varje individ har ett genetiskt ursprung</p></div></div><div id="speciesList" class="object-grid"></div></section>
+ <section class="pane" data-pane="ecology">
+ <div class="section-head"><div><h2>DEN LEVANDE NÄRINGSVÄVEN</h2>
+ <p>Energi, konkurrens och ekologiska roller avgör vilka egenskaper som reproduceras</p></div></div>
+ <div id="ecologyCensus" class="metric-row"></div>
+ <div class="below-grid"><div><h2>EKOLOGISKA INTERAKTIONER</h2><div id="ecologyInteractions" class="feature"></div></div>
+ <div><h2>NATURLIGT URVAL</h2><div class="feature">
+ Populationen bevarar alla individ-ID:n. Organismer med ärftliga egenskaper
+ som fungerar i deras verkliga habitat har större reproduktiv framgång.
+ Rovdjur överför energi från bytesdjur; producenter använder ljus.
+ Ingen art är förutbestämd att bli dominant eller människolik.</div></div></div>
+ </section>
  <section class="pane" data-pane="economy"><div class="section-head"><div><h2>VERKLIGA RESURSFLÖDEN</h2><p>Alla transporter avser identifierade aktörer och faktiska laster</p></div></div><div class="metric-row"><article><span>TRANSPORTER I GÅNG</span><strong id="eTransit">—</strong></article><article><span>SLUTFÖRDA LEVERANSER</span><strong id="eDeliveries">—</strong></article><article><span>FRAKTAT MATERIAL</span><strong id="eMaterials">—</strong></article><article><span>BYGGDA FÖRBINDELSER</span><strong id="eRoads">—</strong></article></div><div id="economyBody" class="feed"></div></section>
  <section class="pane" data-pane="history"><div class="section-head"><div><h2>VÄRLDENS HISTORIA</h2><p>Spårbara biologiska och samhälleliga händelser</p></div></div><div id="historyFeed" class="feed"></div></section>
 </main>
