@@ -94,12 +94,12 @@ function centerOnLife(){
  if(sites.length){
   // Use the dominant settlement as a robust center. Outlying villages
   // must not pull the camera into empty land.
-  const largest=sites.slice().sort((a,b)=>(b.assets?.length||0)-(a.assets?.length||0))[0];
+  const largest=sites.slice().sort((a,b)=>(b.assetCount||0)-(a.assetCount||0))[0];
   const anchor=largest||sites[0];
   for(const s of sites){
    const d=Math.hypot(s.x-anchor.x,s.y-anchor.y);
    if(d>43)continue;
-   const weight=1+Math.sqrt(1+(s.assets?.length||0))*2;
+   const weight=1+Math.sqrt(1+(s.assetCount||0))*2;
    x+=s.x*weight;y+=s.y*weight;total+=weight;
   }
  }
@@ -123,44 +123,56 @@ function zoomAt(multiplier,px=size.w/2,py=size.h/2){
  const factor=target.zoom/next;
  target.x=point.x+(target.x-point.x)*factor;
  target.y=point.y+(target.y-point.y)*factor;
- target.zoom=next;cameraOverride=true;follow=false;stopFollowingIndividual();cameraChanged(true);
+ target.zoom=next;cameraOverride=true;if(!followAgentId)follow=false;cameraChanged(true);
 }
 const earthColor=(type,wet,temp,n,xx,yy)=>{
- const cool=clamp(.65+(temp-.5)*.25,.5,.9);
+ const cool=clamp(.88+(temp-.5)*.27,.70,1.08);
  const k=(hash((xx+yy*W)^seed)&255)/255;
  const lift=(k-.5)*9;
  let color;
- if(type===0)color=[34,76,83];
- else if(type===1)color=[61,101,77];
- else if(type===2)color=[118,126,87];
- else color=[144,128,95];
+ if(type===0)color=[31,77,102]; // Deep water and wet basins
+ else if(type===1)color=[58,109,75]; // Forest and fertile lowlands
+ else if(type===2)color=[145,142,88]; // Prairies, savanna and fields
+ else color=[162,128,93]; // Highland stone, mineral surfaces
  const wetness=wet>0.71?[-8,9,10]:wet<.3?[12,-8,-10]:[0,0,0];
  return [0,1,2].map((j)=>Math.round(clamp(color[j]*cool+lift+wetness[j],0,255)));
 };
 function generateTerrain(){
  if(!geography)return;
- const off=document.createElement('canvas');off.width=W*4;off.height=H*4;
+ const off=document.createElement('canvas');off.width=W*6;off.height=H*6;
  const out=off.getContext('2d',{alpha:false});
- const pixel=out.createImageData(W*4,H*4);
+ const pixel=out.createImageData(W*6,H*6);
  const terrain=geography.terrain,water=geography.water,temp=geography.temperature;
  // Neighbor-aware microtexture: stable, crisp terrain, no gradient fog.
- for(let y=0;y<H*4;y++)for(let x=0;x<W*4;x++){
-  const gx=Math.floor(x/4),gy=Math.floor(y/4),j=gx+gy*W;
+ for(let y=0;y<H*6;y++)for(let x=0;x<W*6;x++){
+  const gx=Math.floor(x/6),gy=Math.floor(y/6),j=gx+gy*W;
   const type=terrain[j],wet=water[j],tp=temp[j],c=earthColor(type,wet,tp,j,gx,gy);
   const texture=(hash(x*1147+y*3307+seed)&255)/255;
   const grain=(texture-.5)*9;
-  const k=4*(x+y*W*4);for(let z=0;z<3;z++)pixel.data[k+z]=clamp(c[z]+grain,0,255);
+  const k=4*(x+y*W*6);for(let z=0;z<3;z++)pixel.data[k+z]=clamp(c[z]+grain,0,255);
   pixel.data[k+3]=255;
  }
  out.putImageData(pixel,0,0);
  // Coastlines and tectonic / biome seams provide geographical relief.
- out.save();out.scale(4,4);
+ out.save();out.scale(6,6);
  for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){
   const j=x+y*W,t=terrain[j],t1=terrain[j+1],t2=terrain[j+W];
   if(t===0&&t1!==0||t!==0&&t1===0){out.strokeStyle='#c2b79088';out.lineWidth=.2;out.beginPath();out.moveTo(x+1,y);out.lineTo(x+1,y+1);out.stroke();}
   if(t===0&&t2!==0||t!==0&&t2===0){out.strokeStyle='#c2b79066';out.lineWidth=.2;out.beginPath();out.moveTo(x,y+1);out.lineTo(x+1,y+1);out.stroke();}
   if(t===3&&hash(j)%17===0){out.strokeStyle='#554f4188';out.lineWidth=.35;out.beginPath();out.moveTo(x-.45,y+.6);out.lineTo(x+.3,y-.5);out.lineTo(x+.65,y+.3);out.stroke();}
-  if(t===1&&hash(j)%29===0){out.fillStyle='#153f3455';out.beginPath();out.arc(x,y,.8,0,Math.PI*2);out.fill();}
+  if(t===1&&hash(j)%7===0){
+   // Deterministic forest canopy tied to the actual woodland habitat.
+   // These are map texture, not invented agent-based tree organisms.
+   const size=.32+(hash(j+29)%45)/110;
+   out.fillStyle='#294c338b';out.beginPath();
+   out.moveTo(x,y-size*.7);out.lineTo(x-size*.65,y+size*.5);
+   out.lineTo(x+size*.65,y+size*.5);out.closePath();out.fill();
+   out.strokeStyle='#a1b37d77';out.lineWidth=.11;out.stroke();
+  }
+  if(t===0&&hash(j)%27===0){
+   out.strokeStyle='#c2d9d33c';out.lineWidth=.13;
+   out.beginPath();out.moveTo(x-.36,y);out.lineTo(x+.34,y-.08);out.stroke();
+  }
  }
  out.restore();terrainCanvas=off;
 }
