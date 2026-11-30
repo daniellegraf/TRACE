@@ -375,6 +375,11 @@ function openWorker(){
  };
 }
 window.KosmosV10Camera=()=>({mode,zoom:lifeCam.zoom,x:lifeCam.x,y:lifeCam.y});
+window.KosmosV11Navigate=(x,y,zoom=8)=>{
+ $('society-life-view').click();
+ lifeCam.x=+x;lifeCam.y=+y;lifeCam.zoom=Math.max(1,Math.min(14,+zoom||8));
+ sendCamera();canvas.scrollIntoView({behavior:'smooth',block:'center'});
+};
 window.KosmosV7Bridge={
  send(payload){if(worker)worker.postMessage(payload);},
  getWorker(){return worker;},
