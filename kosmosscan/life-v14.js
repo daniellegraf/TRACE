@@ -35,9 +35,14 @@ function create(seed=1){
   }
   return event;
  }
- function birth(a,parent,mate,step){
+ function birth(a,parent,mate,step,cities){
   const p=ensure(a);p.birthTick=step;p.birthPlace={x:a.x,y:a.y};
   p.originClan=a.clan;p.parents=(a.parents||[]).filter(valid);
+  const cityId=parent?.life?.homeCity||null;
+  if(cityId&&cities?.[cityId-1]){
+   p.homeCity=cityId;
+   const residence=cities[cityId-1];residence.registeredPopulation=(residence.registeredPopulation||0)+1;
+  }
   record(a,'birth',step,'Individual '+a.id+' was born in clan '+a.clan,
    {parentIds:p.parents,clan:a.clan,x:a.x,y:a.y,speciesId:a.speciesId},1);
   for(const old of [parent,mate]){
@@ -55,7 +60,7 @@ function create(seed=1){
  }
  const occupations={harvest:'collector',study:'researcher',work:'builder',
   design:'architect',explore:'explorer',teach:'teacher',debate:'organizer'};
- function work(a,action,p,city,step){
+ function work(a,action,p,city,step,world){
   const life=ensure(a);if(!life)return;
   life.tasks[action]=(life.tasks[action]||0)+1;
   life.experience+=(p?.vocation?.[action]||0)*.0004+.008;
@@ -69,7 +74,12 @@ function create(seed=1){
     {from:old,to:real,cityId:city?.id||null},3);
   }
   if(city&&life.workplace!==city.id){
-   const previous=life.workplace;life.workplace=city.id;life.homeCity=city.id;
+   const previous=life.workplace;
+   if(life.homeCity&&world?.cities?.[life.homeCity-1])
+    world.cities[life.homeCity-1].registeredPopulation=Math.max(0,
+     (world.cities[life.homeCity-1].registeredPopulation||0)-1);
+   city.registeredPopulation=(city.registeredPopulation||0)+1;
+   life.workplace=city.id;life.homeCity=city.id;
    if(previous&&previous!==city.id){
     life.migrations++;
     recordedMigrations++;
@@ -145,9 +155,14 @@ function create(seed=1){
   record(a,'invention',step,'Developed '+invention.name,
    {inventionId:invention.id,effect:invention.effect,parents:invention.parents||[]},5);
  }
- function migrate(a,oldClan,newClan,step){
+ function migrate(a,oldClan,newClan,step,cities){
   if(!a||oldClan===newClan)return;
   const life=ensure(a);life.migrations++;recordedMigrations++;
+  if(life.homeCity&&cities?.[life.homeCity-1]){
+   const city=cities[life.homeCity-1];
+   city.registeredPopulation=Math.max(0,(city.registeredPopulation||0)-1);
+  }
+  life.homeCity=null;life.workplace=null;
   record(a,'migration',step,'Moved from community '+oldClan+' to '+newClan,
    {from:oldClan,to:newClan},3);
  }
