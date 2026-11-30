@@ -34,7 +34,7 @@ function create(genetics){
   }
   // Speciation itself is recorded separately as a new major lineage.
   // Stable subspecies arise only after substantial inherited divergence.
-  if(same&&lineage&&a.gen>=3&&lineage.depth<2048){
+  if(same&&lineage&&a.gen>=3){
    const geneticDistance=G.distance(a.g.bio,lineage.reference);
    if(geneticDistance>.39){
     // Avoid a new subspecies for every point mutation by trying
