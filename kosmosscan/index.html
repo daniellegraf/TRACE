@@ -51,7 +51,22 @@
   <button class="viewtab" data-panel="ecology">♣ EKOLOGI</button>
   <button class="viewtab" data-panel="economy">⇄ EKONOMI</button>
   <button class="viewtab" data-panel="history">◷ HISTORIA</button>
-  <div class="playback"><label for="seedInput">FRÖ</label><input id="seedInput" inputmode="numeric" type="number" value="119073" min="1"><button id="pauseBtn">Ⅱ PAUSA</button><button id="speedBtn">▶▶ ×4</button></div>
+  <div class="playback">
+ <label for="seedInput">FRÖ</label>
+ <input id="seedInput" inputmode="numeric" type="number" value="119073" min="1">
+ <button id="pauseBtn">Ⅱ PAUSA</button>
+ <label for="timeScaleSelect">TID</label>
+ <select id="timeScaleSelect" aria-label="Målhastighet för simulering" title="Acceleration är ett mål. Faktiskt genomförda biologiska och samhälleliga steg beror på enhetens prestanda.">
+  <option value="1">×1</option>
+  <option value="10">×10</option>
+  <option value="100">×100</option>
+  <option value="1000">×1000</option>
+  <option value="5000">×5000</option>
+  <option value="10000">×10000</option>
+ </select>
+ <button id="speedBtn" class="turbo-button" title="Aktivera eller stäng av snabbspolning med ×1000 som mål">⚡ ×1000</button>
+ <output id="effectiveSpeed" class="speed-actual" title="Uppmätt simulerad tidsacceleration och faktiskt genomförda biologiska cykler per sekund">MÄTER HASTIGHET</output>
+ </div>
 </nav>
 <main class="intel" id="intel">
  <section class="pane active" data-pane="overview">
