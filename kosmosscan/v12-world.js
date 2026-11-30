@@ -15,6 +15,7 @@ let view={x:90,y:56,zoom:1},target={x:90,y:56,zoom:1};
 let dragging=false,moved=false,down=null,dragStart=null,cameraOverride=false,follow=true;
 let show={buildings:true,roads:true,life:true,traffic:true,labels:true};
 let sampleMap=new Map(),sampleAt=0,lastPaint=0,lastMetrics=0,lastDetails=0;
+const deferredCityLabels=[];
 let size={w:1,h:1,dpr:1},toastTimer=null,centered=false,overviewUpdate=0;
 let lastCameraTransmission=0,lastPanelRefresh=0,renderErrors=0;
 const hash=n=>{let v=(n|0)>>>0;v=Math.imul(v^(v>>>16),0x7feb352d);v=Math.imul(v^(v>>>15),0x846ca68b);return(v^(v>>>16))>>>0};
@@ -376,16 +377,8 @@ function drawCity(city){
   ctx.fillStyle='#c7b073';ctx.fillRect(p.x-k/2,p.y+k*.65,k*(item.progress||0),2.5);
   ctx.restore();
  }
- if(view.zoom>=1.15&&show.labels){
-  const label=city.name;const labelSize=clamp(10+view.zoom*.6,10,15);
-  ctx.font='700 '+labelSize+'px "DM Sans",sans-serif';
-  const w=ctx.measureText(label).width+18;
-  roundRect(center.x-w*.5,center.y-rr*.82-28,w,23,5,'#12272ce0','#99ab8860');
-  ctx.fillStyle='#f1eddb';ctx.textAlign='center';ctx.fillText(label,center.x,center.y-rr*.82-12);
-  const level=count>=50?'STAD':count>=9?'BY':'BOSÄTTNING';
-  ctx.font='700 9px "Space Mono",monospace';ctx.fillStyle='#cce8b3';
-  ctx.fillText(level+' · '+count+' BYGGN.',center.x,center.y-rr*.82-36);
- }
+ if(show.labels&&count>0&&view.zoom>2.4)
+  deferredCityLabels.push({name:city.name,center,rr,count});
  ctx.restore();
 }
 function updateSpecimens(f){
@@ -473,6 +466,32 @@ function drawDensity(){
   ctx.fillStyle='rgba(236,226,173,.14)';
   ctx.fillRect(p.x-r/2,p.y-r/2,r,r);
  }
+}
+/* Mid-city zoom labels are separate from physical buildings, so a map
+ * showing 150 settlements never prints 150 overlapping city nameplates.
+ */
+function drawCityNames(){
+ if(!show.labels||!deferredCityLabels.length)return;
+ const mobile=size.w<690,limit=mobile?(view.zoom<5?7:12):22;
+ const occupied=[];
+ const priorities=deferredCityLabels.slice().sort((a,b)=>b.count-a.count);
+ ctx.save();
+ for(const site of priorities){
+  if(occupied.length>=limit)break;
+  const font=clamp(10+view.zoom*.38,10,14);
+  ctx.font='700 '+font+'px "DM Sans",sans-serif';
+  const w=ctx.measureText(site.name).width+17,h=21;
+  const px=site.center.x-w*.5,py=site.center.y-site.rr*.76-27;
+  if(px<8||px+w>size.w-8||py<(mobile?104:54)||py+h>size.h-45)continue;
+  const box={x:px,y:py,w,h};
+  if(occupied.some(r=>box.x<r.x+r.w+9&&box.x+box.w+9>r.x&&
+   box.y<r.y+r.h+6&&box.y+box.h+6>r.y))continue;
+  occupied.push(box);
+  roundRect(px,py,w,h,4,'#102828ed','#91b29d9c');
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#f5ecd7';
+  ctx.fillText(site.name,site.center.x,py+h*.52);
+ }
+ ctx.restore();
 }
 /* V14.1 PLANETARY LABEL LOD.
  * A settlement does not become a 200px text banner just because 90 others
@@ -571,6 +590,7 @@ function paint(now){
  const minTile=view.zoom<1.6?Math.max(-3,Math.floor(-left/bw)):0;
  const maxTile=view.zoom<1.6?Math.min(3,Math.ceil((size.w-left)/bw)-1):0;
  const isPlanet=view.zoom<=2.4&&!!window.KosmosPlanetV14;
+ deferredCityLabels.length=0;
  const worldSites=[];
  for(let shift=minTile;shift<=maxTile;shift++){
   ctx.save();ctx.translate(shift*bw,0);
@@ -587,6 +607,7 @@ function paint(now){
   drawTraffic();ctx.restore();
  }
  if(isPlanet)drawPlanetSettlements(worldSites,now);
+ else drawCityNames();
  drawCreatures(now);
  }catch(error){
   if(renderErrors++<4)console.error('KOSMOSSCAN map render:',error);
