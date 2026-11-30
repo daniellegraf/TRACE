@@ -10,6 +10,7 @@ const V7_VERSION='13.0.0';
 let v11Context=null;
 let rateFactor=1,biologyFactor=1,mutationEnabled=true,learningEnabled=true,cultureEnabled=true;
 let biologicalCycles=0,sexualBirths=0,clonalBirths=0,lineageBranches=0,bodyComplexity=1;
+let trophicInteractions=0,predationInteractions=0,mutualisticInteractions=0,viabilitySelections=0;
 let maxGeneticParts=0,rewardImprovement=0,learningTrials=0,lastBenchmark=null,signalsShared=0,signalSuccess=0;
 let ancestry=[],saves=0,environmentChanges=0,benchmarks={trained:0,control:0,improvement:0};
 let failedPrototypes=0,failedExperiments=[];
@@ -110,6 +111,7 @@ function organism(parent=null,clan=null,mate=null){
   if(ancestry.length<10000)ancestry.push({id:nextID,parent:parent.id,step,gen:parent.gen+1,kind:'branch'});
  }
  const a={id:++id,clan:c.id,x,y,angle:between(0,TAU),g,maturity,body:dev.functions,
+  trophic:dev.trophic,locomotion:dev.locomotion,
   bodyScore:dev.score,lineage,parents:parent?[parent.id,mate?.id||null]:[],root,
   gen:parent?parent.gen+1:0,age:0,energy:parent?.8:between(.6,1.2),xp:0,fitness:0,
   network:new Float32Array(g.brain.length),memory:new Float32Array(4),
@@ -130,6 +132,7 @@ function setup(newSeed){
  messages=[];inventions=[];milestones=[];flights=[];clans=[];cities=[];agents=[];socialSpeed=1;extraPlanetary=0;
  sexualBirths=0;clonalBirths=0;lineageBranches=0;bodyComplexity=1;maxGeneticParts=0;
  rewardImprovement=0;learningTrials=0;lastBenchmark=null;signalsShared=0;signalSuccess=0;
+ trophicInteractions=0;predationInteractions=0;mutualisticInteractions=0;viabilitySelections=0;
  ancestry=[];saves=0;environmentChanges=0;benchmarks={trained:0,control:0,improvement:0};biologicalCycles=0;dynamicCycle=0;
  failedPrototypes=0;failedExperiments=[];
  camera={x:140,y:65,zoom:4};followedOrganism=0;birthMarks=[];culturesFounded=0;architectureEvents=0;bodyEvents=0;
@@ -160,9 +163,16 @@ function eligibleParent(){
  for(let j=0;j<9;j++){
   const a=agents[(rand()*agents.length)|0];
   if(!a||a.age<a.g.bio.latency||a.energy<.24)continue;
-  const val=a.energy*.9+a.fitness*.6+a.xp*.15
-   -(a.body.cost||.2)*.13+(a.body.forage||.2)*.18+rand()*.2;
+  // Darwinian differential reproductive success while every agent persists.
+  const j=pos(a.x,a.y),g=a.g.bio||{};
+  const thermal=clamp(1-Math.abs(temperature[j]-(g.temperatureOpt??.5))*.95,.18,1);
+  const hydration=clamp(1-Math.abs(water[j]-(g.moistureOpt??.5))*.65,.22,1);
+  const viability=thermal*hydration*(1+(a.body?.photosynthesis||0)*sunlight[j]*.07);
+  const val=a.energy*.8+clamp(a.fitness*130,0,1.1)*.39+a.xp*.12+
+   viability*.66+(a.body.forage||.2)*.12+(a.body.armor||0)*.05-
+   (a.body.cost||.2)*.12+(a.body.symbiosis||0)*.04+rand()*.10;
   if(val>score){score=val;choice=a;}
+  viabilitySelections++;
  }
  return choice;
 }
@@ -234,8 +244,10 @@ function individualTick(a){
  const thought=shapeThought(a,n,food);
  if(v11Context){v11Context.step=step;E11.agentTick(a,v11Context);E12.agentTick(a,v11Context);}
  const envTemp=temperature[j],envWater=water[j];
- const niche=clamp(1-Math.abs(envTemp-(.3+a.g.bio.regulators[0]*.45))*.65+
-    (envWater-.5)*a.body.forage*.12,.2,1.3);
+ const tempOpt=a.body.tempOpt??(.3+(a.g.bio.regulators[0]||.5)*.45);
+ const wetOpt=a.body.moistureOpt??.5;
+ const niche=clamp(1-Math.abs(envTemp-tempOpt)*.95-
+   Math.abs(envWater-wetOpt)*.59+(envWater-.5)*a.body.aquatic*.12,.12,1.5);
  const sensorReach=2.2+a.body.sensing*2.2;
  const angleR=a.angle+.65,angleL=a.angle-.65;
  const l=nutrition[pos(a.x+Math.cos(angleL)*sensorReach,a.y+Math.sin(angleL)*sensorReach)];
@@ -263,10 +275,29 @@ function individualTick(a){
  // Light collection is an ecological niche with an energetic cost tradeoff.
  // Bodies with filtering structures can harvest a small amount of local sunlight.
  const filtered=Math.max(0,(a.body.forage||0)-.2);
- const photoGain=sunlight[j]*filtered*.00065;
+ const photoGain=sunlight[j]*(filtered*.00065+
+  (a.body.photosynthesis||0)*.0031)*Math.max(.15,niche);
  const adapted=take*niche*(.66+a.body.storage*.08)+photoGain;
- a.energy=clamp(a.energy+adapted-cost+.0019,.01,2.7);
- a.fitness=a.fitness*.988+take*.012;
+ let socialGain=0;
+ // Persistent food-chain: predator, prey armor, and symbiotic producers.
+ if(n&&n!==a){
+  const attack=(a.body.predation||0)*(.55+(a.g.bio.loci?.[3]??.5))+
+   (a.body.processing||0)*.10;
+  const defense=(n.body.armor||0)*.57+(n.body.motor||0)*.12;
+  if(attack>.28&&a.energy<n.energy+.85&&rand()<clamp(.035+(attack-defense)*.07,0,.24)){
+   const transfer=Math.min(n.energy-.02,clamp((attack-defense)*.0024,0,.008));
+   if(transfer>0){n.energy=Math.max(.02,n.energy-transfer);
+    socialGain+=transfer*.73;predationInteractions++;trophicInteractions++;}
+  }else if((a.body.symbiosis||0)>.16&&
+   (n.body.photosynthesis||0)>.15&&a.energy<n.energy&&rand()<.14){
+   const transfer=Math.min(.0027,Math.max(0,n.energy-.18));
+   n.energy-=transfer;socialGain+=transfer*.92;
+   mutualisticInteractions++;trophicInteractions++;
+  }
+ }
+ a.energy=clamp(a.energy+adapted-cost+.0019+socialGain,.01,2.7);
+ const netBenefit=adapted+socialGain-cost;
+ a.fitness=a.fitness*.988+Math.max(0,netBenefit)*.012;
  const outcome=clamp((adapted-cost)*85,-1,1);
  a.learning.actions++;
  a.learning.success=a.learning.success*.975+Math.max(0,outcome)*.025;
@@ -315,6 +346,7 @@ function individualTick(a){
   a.maturity=Math.min(1,a.maturity+.085);
   const grown=G7.phenotype(a.g.bio,a.maturity);
   a.body=grown.functions;a.bodyScore=grown.score;a.g.cells=grown.segments;
+  a.trophic=grown.trophic;a.locomotion=grown.locomotion;
   maxCells=Math.max(maxCells,grown.segments);
  }
  if(a.age%85===0&&a.g.brain.length<28&&mutationEnabled&&rand()<(.03+.04*a.g.bio.brainGrowth)*a.g.curiosity){
@@ -778,6 +810,7 @@ function saveSnapshot(){
   rewardImprovement,learningTrials,lastBenchmark,benchmarks,environmentChanges,
   extraPlanetary,biologicalCycles,saves,failedPrototypes,failedExperiments,
  camera,birthMarks,culturesFounded,architectureEvents,bodyEvents,
+ trophicInteractions,predationInteractions,mutualisticInteractions,viabilitySelections,
  societyState:S9.snapshot(),emergenceState:E11.snapshot(),economyState:E12.snapshot(),selectedSociety
  };
 }
@@ -817,6 +850,8 @@ function restoreSnapshot(s){
  camera=s.camera||{x:140,y:65,zoom:4};followedOrganism=0;birthMarks=s.birthMarks||[];
  culturesFounded=s.culturesFounded||0;architectureEvents=s.architectureEvents||0;bodyEvents=s.bodyEvents||0;
  failedPrototypes=s.failedPrototypes||0;failedExperiments=s.failedExperiments||[];
+ trophicInteractions=s.trophicInteractions||0;predationInteractions=s.predationInteractions||0;
+ mutualisticInteractions=s.mutualisticInteractions||0;viabilitySelections=s.viabilitySelections||0;
  last=0;lastFrame=0;lastStats=0;lastRateAt=0;updateWindow=0;
  if(!nextAgent||nextAgent.length<agents.length)nextAgent=new Int32Array(Math.max(512,agents.length));
  if(!(temperature instanceof Float32Array))temperature=new Float32Array(temperature);
