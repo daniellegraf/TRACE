@@ -37,6 +37,12 @@ let birthCredit=0,cycle=null,step=0,last=0,lastFrame=0,lastStats=0,clock=0,pause
 let teaching=0,skillsFound=0,transmissions=0,sentences=0,innovations=0,buildings=0,roadCount=0;
 let maxCells=1,maxBrain=3,maxGen=0,underlyingTicks=0,individualUpdates=0,updateWindow=0,updatesPerSecond=0;
 let socialSpeed=1,socialEffort=1,extraPlanetary=0;
+// Time acceleration is a TARGET for actual biological and civic work.
+// Worker slices stop at a measured CPU budget; unfulfilled work is never
+// represented as performed. Rendering stays bound to real elapsed time.
+let timeScale=1,virtualDebt=0,achievedScale=1,actualCycleRate=0;
+let speedSampleClock=0,speedSampleCycles=0;
+const SIM_QUANTUM=24,MAX_TURBO_TICKS=128,TURBO_WORK_BUDGET=10;
 function rand(){let x=rng|0;x^=x<<13;x^=x>>>17;x^=x<<5;rng=x|0;return(x>>>0)/4294967296;}
 function between(a,b){return a+(b-a)*rand();}
 function pick(a){return a[(rand()*a.length)|0];}
@@ -133,6 +139,7 @@ function setup(newSeed){
  rng=(newSeed||123456789)|0;seed=newSeed>>>0;id=0;step=0;clock=0;
  L14=V14Lives.create(seed);C14=V14Civics.create();
  messages=[];inventions=[];milestones=[];flights=[];clans=[];cities=[];agents=[];socialSpeed=1;extraPlanetary=0;
+ timeScale=1;virtualDebt=0;achievedScale=1;actualCycleRate=0;speedSampleClock=0;speedSampleCycles=0;
  sexualBirths=0;clonalBirths=0;lineageBranches=0;bodyComplexity=1;maxGeneticParts=0;
  rewardImprovement=0;learningTrials=0;lastBenchmark=null;signalsShared=0;signalSuccess=0;
  trophicInteractions=0;predationInteractions=0;mutualisticInteractions=0;viabilitySelections=0;
@@ -668,6 +675,7 @@ function metrics(){
  return{count:agents.length,rate,gen:maxGen,brain:maxBrain,cells:maxCells,ticks:step,
   updates:updatesPerSecond,progress:cycle?cycle.index:agents.length,progressTotal:cycle?cycle.total:agents.length,
   cities:cities.length,buildings,inventions:inventions.length,messages:sentences,teaching,transmissions,socialSpeed,socialEffort,spaceDiscoveries:extraPlanetary,
+  timeScale,achievedScale,actualCycleRate,virtualTime:Math.round(clock),turboPendingMs:Math.round(virtualDebt),
   launchCount:flights.length,achievements:skillsFound,cultures:clans.filter(c=>c.knowledge).length,
  totalClans:clans.length,culturesFounded,architectureEvents,bodyEvents,
  totalHomes:cities.reduce((x,c)=>x+(c.homes||0),0),
@@ -856,6 +864,7 @@ function saveSnapshot(){
   agents,clans,cities,messages,inventions,milestones,flights,ancestry,
   nutrition,signal,terrain,temperature,water,sunlight,occupancy,nextAgent,cycle,
   birthCredit,rate,rateBorn,rateFactor,biologyFactor,socialSpeed,
+  timeScale,virtualDebt,
   cultureEnabled,mutationEnabled,learningEnabled,
   teaching,skillsFound,transmissions,sentences,innovations,buildings,roadCount,
   maxCells,maxBrain,maxGen,maxGeneticParts,bodyComplexity,
@@ -906,7 +915,10 @@ function restoreSnapshot(s){
  failedPrototypes=s.failedPrototypes||0;failedExperiments=s.failedExperiments||[];
  trophicInteractions=s.trophicInteractions||0;predationInteractions=s.predationInteractions||0;
  mutualisticInteractions=s.mutualisticInteractions||0;viabilitySelections=s.viabilitySelections||0;
- last=0;lastFrame=0;lastStats=0;lastRateAt=0;updateWindow=0;
+ last=0;lastFrame=0;lastStats=clock;lastRateAt=0;updateWindow=0;
+ timeScale=Number.isFinite(s.timeScale)?clamp(s.timeScale,1,10000):1;
+ virtualDebt=Number.isFinite(s.virtualDebt)?clamp(s.virtualDebt,0,60000):0;
+ achievedScale=1;actualCycleRate=0;speedSampleClock=clock;speedSampleCycles=biologicalCycles;
  if(!nextAgent||nextAgent.length<agents.length)nextAgent=new Int32Array(Math.max(512,agents.length));
  if(!(temperature instanceof Float32Array))temperature=new Float32Array(temperature);
  if(!(water instanceof Float32Array))water=new Float32Array(water);
@@ -939,34 +951,79 @@ function integrity(){
   noDeathsOrArchiving:true,mutatedLineages:lineageBranches};
 }
 let timer=null;
+function culturePulse(){
+ // Only actual agent actions cause science, construction, transport or law.
+ socialEffort=cultureEnabled?Math.min(8,
+   socialSpeed*Math.min(4,1+Math.floor(agents.length/420))):0;
+ for(let i=0;i<socialEffort;i++)societalAction();
+}
+function advanceSimulation(simMs){
+ clock+=simMs;
+ budgetBirths(simMs);
+ for(let i=0;i<biologyFactor;i++)stepIndividuals();
+ if(clock-lastStats>=190){
+  culturePulse();
+  lastStats=clock;
+ }
+}
 function heartbeat(){
  if(!live||paused)return;
- const now=performance.now(),dt=last?clamp(now-last,0,600):24;last=now;clock+=dt;
- budgetBirths(dt);
+ const now=performance.now();
+ const dt=last?clamp(now-last,0,150):24;
+ last=now;
  try{
-  for(let i=0;i<biologyFactor;i++)stepIndividuals();
-  if(clock-lastStats>190){
-   // Fast-forward cultural deliberation without duplicating biological individuals.
-   // More simultaneous individuals imply more independent social activity.
-    // This only schedules genuine agent decisions, research, gathering and
-    // labor; it never completes a building without material and contributors.
-    socialEffort=cultureEnabled?Math.min(8,
-      socialSpeed*Math.min(4,1+Math.floor(agents.length/420))):0;
-    for(let i=0;i<socialEffort;i++)societalAction();
-   lastStats=clock;
+  if(timeScale===1){
+   // Preserve the established 1× behavior and the same workload/profile.
+   advanceSimulation(dt);
+  }else{
+   // Every simulated quantum runs births, individual agency and civic
+   // decisions. Multiplying clock alone would falsify progress.
+   // Keep the worker responsive: 10ms CPU slices, no huge render queues.
+   virtualDebt=Math.min(60000,virtualDebt+dt*timeScale);
+   const started=performance.now();
+   let done=0;
+   while(virtualDebt>=SIM_QUANTUM&&done<MAX_TURBO_TICKS){
+    advanceSimulation(SIM_QUANTUM);
+    virtualDebt-=SIM_QUANTUM;
+    done++;
+    if(performance.now()-started>=TURBO_WORK_BUDGET)break;
+   }
   }
-  if(clock-lastFrame>280){render();lastFrame=clock;}
-  if(!lastRateAt)lastRateAt=clock;
-  if(clock-lastRateAt>1000){rate=+(rateBorn/((clock-lastRateAt)/1000)).toFixed(1);updatesPerSecond=Math.round(updateWindow/((clock-lastRateAt)/1000));rateBorn=0;updateWindow=0;lastRateAt=clock;}
- }catch(e){paused=true;postMessage({type:'error',message:e.message});return;}
- timer=setTimeout(heartbeat,22);
+  const realNow=performance.now();
+  // Rendering and metrics use WALL TIME, not accelerated simulation time.
+  // This prevents 1000× simulation from sending thousands of UI frames/s.
+  if(realNow-lastFrame>300){render();lastFrame=realNow;}
+  if(!lastRateAt){
+   lastRateAt=realNow;
+   speedSampleClock=clock;
+   speedSampleCycles=biologicalCycles;
+  }
+  const wallSample=realNow-lastRateAt;
+  if(wallSample>=900){
+   const wallSeconds=wallSample/1000;
+   rate=+(rateBorn/wallSeconds).toFixed(1);
+   updatesPerSecond=Math.round(updateWindow/wallSeconds);
+   achievedScale=+Math.max(0,(clock-speedSampleClock)/wallSample).toFixed(1);
+   actualCycleRate=+Math.max(0,(biologicalCycles-speedSampleCycles)/wallSeconds).toFixed(1);
+   speedSampleClock=clock;
+   speedSampleCycles=biologicalCycles;
+   rateBorn=0;updateWindow=0;lastRateAt=realNow;
+  }
+ }catch(e){
+  paused=true;
+  postMessage({type:'error',message:e.message});
+  return;
+ }
+ // Yield to checkpoint, pause, touch, and camera messages between turbo
+ // slices. Fast mode is CPU-budgeted, never an uninterruptible tight loop.
+ timer=setTimeout(heartbeat,timeScale>1?0:22);
 }
 onmessage=event=>{
  const m=event.data||{};
  if(m.type==='start'){
   if(timer!==null)clearTimeout(timer);const supplied=m.seed||((Math.random()*4294967295)>>>0);
   setup(supplied);live=true;paused=false;last=0;clock=0;
-  postMessage({type:'ready',seed,baseline:125});
+  postMessage({type:'ready',seed,baseline:125,timeScale});
   postMessage({type:'world',width:W,height:H,
    terrain:terrain.slice(),water:water.slice(),temperature:temperature.slice()});
   render();heartbeat();
@@ -974,6 +1031,19 @@ onmessage=event=>{
   paused=true;if(timer!==null){clearTimeout(timer);timer=null;}postMessage({type:'paused'});
  }else if(m.type==='resume'){
   if(!live)return;if(timer!==null)clearTimeout(timer);last=0;paused=false;heartbeat();
+ }else if(m.type==='setTimeScale'){
+  const requested=Number(m.value);
+  const supported=[1,10,100,1000,5000,10000];
+  // Never accept arbitrary enormous multipliers as a way to fake speed.
+  timeScale=supported.includes(requested)?requested:1;
+  virtualDebt=0;
+  last=0;
+  lastRateAt=0;
+  speedSampleClock=clock;
+  speedSampleCycles=biologicalCycles;
+  achievedScale=0;
+  actualCycleRate=0;
+  postMessage({type:'timeScale',value:timeScale,paused});
  }else if(m.type==='setRate'){
   rateFactor=clamp(+m.value||1,.25,2);
   postMessage({type:'settings',rateFactor,biologyFactor});
@@ -994,7 +1064,7 @@ onmessage=event=>{
    if(timer!==null)clearTimeout(timer);
    restoreSnapshot(m.data);
    live=true;paused=false;last=0;
-   postMessage({type:'ready',seed,baseline:agents.length,restored:true});
+   postMessage({type:'ready',seed,baseline:agents.length,restored:true,timeScale});
    postMessage({type:'world',width:W,height:H,
     terrain:terrain.slice(),water:water.slice(),temperature:temperature.slice()});
    render();heartbeat();
