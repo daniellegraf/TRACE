@@ -194,8 +194,15 @@ function create(random){
   if(city.projects.filter(q=>q.status==='active').length>5)return;
   const current=city.projects.find(q=>q.status==='active'&&q.kind===concept.kind);
   if(current&&R()<.9)return;
-  const costs=concept.cost*(.8+R()*.4);
-  const effort=concept.labor*(.7+R()*.55);
+  let costs=concept.cost*(.8+R()*.4);
+  let effort=concept.labor*(.7+R()*.55);
+  // A road over long geography requires more resources and labor.
+  if(concept.kind==='transport'){
+   const neighbours=w.cities.filter(x=>x.clan===city.clan&&x.id!==city.id);
+   const nearest=neighbours.reduce((d,x)=>Math.min(d,Math.hypot(x.x-city.x,x.y-city.y)),12);
+   costs*=1+Math.min(2,nearest/24);
+   effort*=1+Math.min(2,nearest/20);
+  }
   const novel=c.researchTree?.length&&R()<.26?choose(c.researchTree):null;
   const project={id:++totalProjects,city:city.id,kind:concept.kind,
    title:(novel?'Experiment '+novel.name:concept.label+' '+p.name.slice(0,4)+'-'+totalProjects),
