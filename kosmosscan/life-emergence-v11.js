@@ -359,7 +359,8 @@ function create(random,genetics,taxonomy){
  function diagnostics(){return{species:species.length,roads:roads.length,
   inTransit:shipments.filter(s=>s.status==='transit').length,delivered,
   materialsMoved:totalCargo,cognitiveDecisions:decisions};}
- return{register,agentTick,dispatch,complete,roadEffect,cityNear,inspect,inspectSpecies,snapshot,restore,view,diagnostics};
+ return{register,agentTick,dispatch,complete,roadEffect,cityNear,inspect,inspectSpecies,
+  inspectTaxon:id=>T12.inspect(id),snapshot,restore,view,diagnostics};
 }
 root.V11Emergence={create};
 })(typeof self!=='undefined'?self:globalThis);
