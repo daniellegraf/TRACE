@@ -83,6 +83,32 @@ function sample(world,seed,wx,wy,lod=6){
   const ledge=clamp((fracture-.43)*2.1,0,1)*stone*(1-sea);
   r+=ledge*23;g+=ledge*19;bl+=ledge*14;
  }
+ if(lod>=18&&sea>.45){
+  // Close-up water detail: current-driven ripple pattern, NOT moving craft.
+  const warp=(erosion-.5)*2.5;
+  const crest=Math.sin(x*11.7+y*5.6+warp);
+  const foam=Math.pow(Math.max(0,crest-.78),2)*28*sea;
+  r+=foam*.55;g+=foam*.82;bl+=foam;
+ }
+ if(lod>=18&&sea<.25&&grass>.30){
+  // Real meadow habitat at high zoom gets distinct individual grass tufts.
+  // They are procedural visual texture, not invented plants in agent state.
+  const gx=x*4.5,gy=y*4.5,ix=Math.floor(gx),iy=Math.floor(gy);
+  const stemX=ix+.20+h2(ix,iy,seed+341,W*4.5,H*4.5)*.6;
+  const stemY=iy+.18+h2(ix,iy,seed+342,W*4.5,H*4.5)*.58;
+  const dx=gx-stemX,dy=gy-stemY,grassCoverage=grass*(1-sea);
+  if(Math.abs(dy)<.50&&Math.abs(dx)<.32){
+   const blade1=Math.abs(dx+.35*dy)<.052&&dy<.20&&dy>-.46;
+   const blade2=Math.abs(dx-.26*dy)<.050&&dy<.26&&dy>-.45;
+   const stem=Math.abs(dx)<.049&&dy<.15&&dy>-.37;
+   if(blade1||blade2||stem){
+    const shade=(h2(ix,iy,seed+343,W*4.5,H*4.5)-.5)*12;
+    r+=grassCoverage*(-12+shade);
+    g+=grassCoverage*(13+shade);
+    bl+=grassCoverage*(-7+shade*.4);
+   }
+  }
+ }
  if(lod>=18&&sea<.25&&forest>.32){
   // Procedural canopy is an annotation of existing forest habitat.
   // Local seed and lattice are periodic: no visual seams on torus edges.
