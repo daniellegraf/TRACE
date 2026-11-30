@@ -156,6 +156,7 @@ function create(random){
     to:order.to,kind:order.kind,quantity:order.amount,price,step:w.step});
    if(trades.length>300)trades.shift();
    w.life?.traded(a,trades.at(-1),w.step);
+   w.civics?.traded(w,trades.at(-1),a);
    completed++;goodsMoved+=order.amount;a.tradeJobId=null;
    chronicle(w.step,'market','Verklig bytesleverans: '+order.amount.toFixed(2)+' '+order.kind+
     ' från '+source.name+' till '+dest.name+'.',{from:source.id,to:dest.id,actor:a.id,trade:nextTrade});
