@@ -323,6 +323,7 @@ function create(random){
    city.jobs=(city.jobs||0)+Math.max(1,Math.floor(asset.capacity||1));
    if(w.emergence)w.emergence.complete(asset,project,city,c,{...w,W:180,H:112},a);
    w.life?.built(a,city,asset,project,w.step,w.agents);
+   w.civics?.constructed(city,asset,project,a,w);
    if(!city.assetCounts)city.assetCounts={};
    city.assetCounts[project.kind]=(city.assetCounts[project.kind]||0)+1;
    // Resource feedback depends on what was built, not on a random city timer.
@@ -488,6 +489,7 @@ function exploration(a,c,city,w){
    if(most&&most[1]>=6)p.profession=WORKS[most[0]]||p.profession;
    p.workplace=city?.id||null;
    w.life?.work(a,action,p,city,w.step);
+   w.civics?.work(a,action,city,p,w);
    switch(action){
     case 'study':study(a,c,city,w);break;
     case 'explore':exploration(a,c,city,w);break;
