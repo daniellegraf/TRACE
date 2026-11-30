@@ -27,6 +27,16 @@ function create(random){
   {kind:'communication',label:'Signaltorn',needs:'contact',tech:0,cost:3.2,labor:11,output:'towers'}
  ];
  const EMO=['nyfiken','uthållig','försiktig','samarbetsvillig','självständig','uppfinningsrik','målmedveten'];
+ const WORKS={harvest:'samlare',study:'forskare',work:'byggare',design:'arkitekt',
+  explore:'utforskare',teach:'lärare',debate:'organisatör'};
+ const ZONES={
+  dwelling:'residential',farm:'agricultural',commons:'agricultural',
+  workshop:'industrial',factory:'industrial',power:'industrial',shipyard:'industrial',
+  exchange:'commercial',transport:'commercial',
+  academy:'civic',archive:'civic',clinic:'civic',council:'civic',
+  observatory:'research',communication:'research'};
+ const ZONE_AXIS={residential:.4,agricultural:1.55,industrial:2.9,
+  commercial:4.15,civic:5.15,research:5.75};
  const NAMES=['a','ri','so','tal','ma','esh','vek','nu','ki','loro','shi','pan','yor','evi','ru','tha'];
  let actions=0,records=[],discoveries=0,constructed=0,researchSuccesses=0,cooperations=0,disagreements=0,ideas=0;
  let decisions=0,personalKnowledge=0,lastActor=0,totalProjects=0;
@@ -50,7 +60,10 @@ function create(random){
    social:new Map(),memory:[],contributions:0,discoveries:0,teaching:0,failures:0,
    projects:[],ownIdeas:[],homeCity:null,goal:'observera',experience:0,
    lastAct:-1,lastProject:null,followers:0,motivation:ambition,beliefs:((hash>>>12)%5),
-   authored:0};
+   authored:0,profession:'utforskare',vocation:{harvest:0,study:0,work:0,
+     design:0,explore:0,teach:0,debate:0},
+   actionsPerformed:{harvest:0,study:0,work:0,design:0,
+     explore:0,teach:0,debate:0},workplace:null};
   return a.agency;
  }
  function log(world,type,actor,city,description,context){
@@ -107,7 +120,8 @@ function create(random){
   const k=R()<.65?base:other;
   const curiosity=p.drive.research,quality=(p.aptitude[k]+p.skill[k]+(a.g?.brain.length||3)*.009)*curiosity;
   // Constructed learning institutions measurably improve subsequent study.
-  const education=1+Math.min(1.2,(city?.library||0)*.014+(city?.archives||0)*.008);
+  const education=1+Math.min(1.2,(city?.library||0)*.014+(city?.archives||0)*.008)+
+   Math.min(.32,(p.vocation?.study||0)*.004);
   const observation=(k===12||k===10)?1+Math.min(1,(city?.observatories||0)*.03):1;
   const effort=(.0035+quality*.014)*education*observation;
   const before=c.tech[k];c.tech[k]=clamp(before+effort,0,1);
@@ -164,6 +178,37 @@ function create(random){
    discovery:.22,trade:.25,culture:.3,wellbeing:.28,cooperation:.28,
    connection:.25,production:.3,exploration:.2,nature:.22,contact:.25};
  }
+ function locateConstruction(city,kind,w){
+  const zone=ZONES[kind]||'residential',origin=ZONE_AXIS[zone]??0;
+  const plots=[...(city.assets||[]),...(city.projects||[]).filter(p=>p.status==='active')];
+  let same=0;
+  for(const a of plots)if((a.zone||ZONES[a.kind])===zone)same++;
+  const aspect=2.4+Math.sqrt(1+plots.length)*.40;
+  let best=null,quality=-Infinity;
+  // Search actual geography for buildable plots, functional zoning and
+  // separated footprints. No decorative houses are spawned here.
+  for(let k=0;k<24;k++){
+   const angle=origin+(city.style||0)*.24+(R()-.5)*1.25+
+     (same%7-3)*.035;
+   const r=clamp(.17+Math.sqrt(same+1)*.067+R()*.12,.10,.95);
+   const x=Math.cos(angle)*r,y=Math.sin(angle)*r*.86;
+   const px=city.x+x*aspect,py=city.y+y*aspect;
+   const cell=w.pos(px,py);
+   const water=w.water[cell],nutr=w.nutrition[cell],ter=w.terrain[cell];
+   let separation=Infinity;
+   for(const a of plots)separation=Math.min(separation,Math.hypot(x-a.x,y-a.y));
+   if(!Number.isFinite(separation))separation=1;
+   let suitability=ter===0?-.52:ter===3&&zone==='residential'?-.14:.05;
+   if(zone==='agricultural')suitability+=water*.25+nutr*.39;
+   if(zone==='industrial')suitability+=(ter>=2?.29:0)+(1-water)*.05;
+   if(zone==='research')suitability+=ter>=2?.14:.03;
+   if(zone==='commercial')suitability+=(1-r)*.18;
+   if(zone==='residential')suitability+=(1-r)*.13;
+   const score=clamp(separation,0,.24)*3.1+suitability-R()*.035;
+   if(score>quality){quality=score;best={x,y,zone,terrain:ter,water,nutrition:nutr};}
+  }
+  return best||{x:0,y:0,zone};
+ }
  function brainstorm(a,c,city,w){
   const p=agent(a);if(!city)return;
   const needs=deriveNeed(city,c),options=[];
@@ -210,11 +255,8 @@ function create(random){
    sourceIdea:novel?.id||null,sourceEffect:novel?.effect||null,
    founder:a.id,founderName:p.name,tech:concept.tech,
    need:concept.needs,created:w.step,
-   // Keep the same location throughout planning, construction and operation.
-   x:Math.cos((city.assets?.length+city.projects.filter(q=>q.status==='active').length+1)*2.39996)*
-     Math.min(.92,Math.sqrt((city.assets?.length||0)+city.projects.length+1)*.078),
-   y:Math.sin((city.assets?.length+city.projects.filter(q=>q.status==='active').length+1)*2.39996)*
-     Math.min(.92,Math.sqrt((city.assets?.length||0)+city.projects.length+1)*.078),
+   // Actual land-use planning chooses terrain-suitable, separated plots.
+   ...locateConstruction(city,concept.kind,w),
    status:'active',work:0,spent:0,required:+effort.toFixed(2),
    materialCost:+costs.toFixed(2),workers:[],contributions:[],stages:['idé','samordning','bygge'],
    outcome:null};
@@ -235,6 +277,7 @@ function create(random){
   const perk=(p.drive.creation*.8+p.drive.cooperation*.25+p.skill[project.tech]*.7);
   // Real morphology changes what citizens can manipulate and build.
   const invested=.21+perk*.52+Math.min(1.2,a.g.brain.length*.018)+
+    Math.min(.56,(p.vocation?.work||0)*.008)+
     Math.min(.75,(a.body?.manipulation||0)*.28);
   const materialUse=Math.min(city.stock.material,
     project.materialCost*(Math.min(invested,project.required-project.work)/project.required));
@@ -265,9 +308,14 @@ function create(random){
     y:Number.isFinite(project.y)?project.y:Math.sin(ang)*radial,
     author:project.founder,workers:project.workers.length,
     value:1+Math.log2(1+project.contributions.length),created:w.step,
+    zone:project.zone||ZONES[project.kind],workforce:project.workers.slice(0,12),
     function:project.need};
    if(!city.assets)city.assets=[];
    city.assets.push(asset);
+   if(!city.districtCounts)city.districtCounts={};
+   city.districtCounts[asset.zone]=(city.districtCounts[asset.zone]||0)+1;
+   // A documented construction establishes physical work opportunities.
+   city.jobs=(city.jobs||0)+Math.max(1,Math.floor(asset.capacity||1));
    if(w.emergence)w.emergence.complete(asset,project,city,c,{...w,W:180,H:112},a);
    if(!city.assetCounts)city.assetCounts={};
    city.assetCounts[project.kind]=(city.assetCounts[project.kind]||0)+1;
@@ -323,6 +371,7 @@ function create(random){
   const p=agent(a),j=w.pos(a.x,a.y);
   const fertility=w.nutrition[j],moisture=w.water[j],stone=w.terrain[j]>=2;
   const efficiency=.35+p.drive.exploration*.7+p.skill[8]*.32+
+   Math.min(.40,(p.vocation?.harvest||0)*.006)+
    (a.body?.processing||0)*.17+(a.body?.manipulation||0)*.12;
   const factories=Math.min(1.6,(city?.factories||0)*.06+(city?.workshops||0)*.018);
   const farms=Math.min(1.8,(city?.farms||0)*.037+(city?.gardens||0)*.021);
@@ -405,7 +454,11 @@ function exploration(a,c,city,w){
     if(x.name==='work'&&p.lastProject&&city?.projects?.some(q=>q.id===p.lastProject&&q.status==='active'))x.score+=.25;
     if(x.name==='study'&&p.memory.some(e=>e.type==='breakthrough'))x.score+=.12;
   }
-  if(!city){for(const x of scores)if(x.name==='work'||x.name==='design')x.score=0;}
+  for(const x of scores){
+   x.score+=Math.min(.34,(p.vocation?.[x.name]||0)*.008);
+   if(x.name==='work'&&(city?.jobs||0)>0)x.score+=.12;
+ }
+ if(!city){for(const x of scores)if(x.name==='work'||x.name==='design')x.score=0;}
   scores.sort((a,b)=>b.score-a.score);
   return scores[0].name;
  }
@@ -422,6 +475,12 @@ function exploration(a,c,city,w){
    if(!city)city=maybeFound(a,c,w);
    else if(p.drive.exploration>.58&&R()<.028)city=maybeFound(a,c,w)||city;
    const action=chooseAction(a,c,city);p.goal=action;p.lastChoice=action;decisions++;
+   p.actionsPerformed??={};p.vocation??={};
+   p.actionsPerformed[action]=(p.actionsPerformed[action]||0)+1;
+   p.vocation[action]=Math.min(200,(p.vocation[action]||0)+.025);
+   const most=Object.entries(p.actionsPerformed).sort((a,b)=>b[1]-a[1])[0];
+   if(most&&most[1]>=6)p.profession=WORKS[most[0]]||p.profession;
+   p.workplace=city?.id||null;
    switch(action){
     case 'study':study(a,c,city,w);break;
     case 'explore':exploration(a,c,city,w);break;
@@ -435,6 +494,8 @@ function exploration(a,c,city,w){
   }
  }
  function citizen(a){const p=agent(a);return{id:a.id,name:p.name,role:p.temperament,
+  profession:p.profession||'ospecialiserad',workplace:p.workplace||null,
+  experienceByTask:{...(p.vocation||{})},
   aspiration:p.goal,clan:a.clan,gen:a.gen,energy:+(a.energy||0).toFixed(2),
   interests:Object.entries(p.drive).sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>x[0]),
   skill:Array.from(p.skill).map(x=>+x.toFixed(2)),knowledge:p.discoveries,
@@ -463,7 +524,8 @@ function exploration(a,c,city,w){
    tech:Array.from(c.tech).map(v=>+v.toFixed(3)),
    assets:(city.assets||[]).slice(-220),assetsTotal:(city.assets||[]).length,
    active:active.slice(0,8),recent:(city.activity||[]).slice(0,24),
-   citizens:agents,homes:city.homes||0,farms:city.farms||0,
+   citizens:agents,zones:{...(city.districtCounts||{})},jobs:city.jobs||0,
+   streets:(city.localRoads||[]).slice(-80),homes:city.homes||0,farms:city.farms||0,
    workshops:city.workshops||0,library:city.library||0,power:city.power||0,
    observatories:city.observatories||0,artifacts:c.inventions.length,researchIdeas:(c.researchTree||[]).slice(-12).reverse()};
  }
