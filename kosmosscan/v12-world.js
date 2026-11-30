@@ -140,6 +140,27 @@ const earthColor=(type,wet,temp,n,xx,yy)=>{
 };
 function generateTerrain(){
  if(!geography)return;
+ if(window.KosmosTerrainV15){
+  // Never run the old ~730k-pixel CPU-generated overview synchronously
+  // on Safari's UI thread. A 20k-cell atlas is used momentarily while the
+  // dedicated graphics worker constructs the detailed multiscale terrain.
+  const coarse=document.createElement('canvas');coarse.width=W;coarse.height=H;
+  const coarseCtx=coarse.getContext('2d',{alpha:false});
+  const image=coarseCtx.createImageData(W,H);
+  for(let i=0;i<W*H;i++){
+   const x=i%W,y=(i/W)|0;
+   const col=earthColor(geography.terrain[i],
+    geography.water[i],geography.temperature[i],i,x,y);
+   const p=i*4;
+   image.data[p]=col[0];image.data[p+1]=col[1];
+   image.data[p+2]=col[2];image.data[p+3]=255;
+  }
+  coarseCtx.putImageData(image,0,0);
+  terrainCanvas=coarse;
+  terrainLOD?.dispose();
+  terrainLOD=window.KosmosTerrainV15.create(geography,seed);
+  return;
+ }
  const off=document.createElement('canvas');off.width=W*6;off.height=H*6;
  const out=off.getContext('2d',{alpha:false});
  const pixel=out.createImageData(W*6,H*6);
