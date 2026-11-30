@@ -647,7 +647,9 @@ function siteSummary(city){
  homes:city.homes||0,farms:city.farms||0,observatories:city.observatories||0,
  shipyards:city.shipyards||0,projects:(city.projects||[]).filter(p=>p.status==='complete').length,style:city.style||0,
   level:city.level,structures:city.structures,library:city.library,workshops:city.workshops,
-  power:city.power,wealth:city.wealth,people:c.members,tech:Array.from(c.tech,x=>Math.round(x*100)/100),knowledge:c.knowledge,
+  power:city.power,wealth:city.wealth,people:c.members,
+  jobs:city.jobs||0,zones:{...(city.districtCounts||{})},
+  tech:Array.from(c.tech,x=>Math.round(x*100)/100),knowledge:c.knowledge,
   population:Math.floor(c.members/Math.max(1,c.cities.length)),bioReadiness:c.bioReadiness,
   inventory:{...(city.stock||{material:0,food:0})},
   market:{...(city.economy||{})},
@@ -759,6 +761,7 @@ function render(){
    progress:Math.max(0,Math.min(1,(p.work||0)/Math.max(1,p.required||1)))
   }));
   summary.radius=Math.min(13,2.1+Math.sqrt(Math.max(1,summary.assetCount))*0.37);
+  summary.localRoads=(c.localRoads||[]).slice(-130);
   return summary;
  });
  const v11=E11.view({agents});
