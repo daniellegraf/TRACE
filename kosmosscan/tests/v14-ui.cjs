@@ -161,7 +161,15 @@ speedSelect.value='1';
 speedSelect.onchange({target:speedSelect});
 assert.equal(sent.at(-1).value,1,
  'Normal playback can always be restored from selector');
+elById.get('turboMapBtn').onclick();
+assert.equal(sent.at(-1).type,'setTimeScale',
+ 'Map lightning button reaches actual worker speed control');
+assert.equal(sent.at(-1).value,1000,
+ 'Map lightning button enables ×1000 with one touch');
+elById.get('turboMapBtn').onclick();
+assert.equal(sent.at(-1).value,1,
+ 'Map lightning button can return to real-time simulation');
 console.log(JSON.stringify({result:'PASS',followingOrganism:12,
  followCamera:latest,cameraMessages:sent.filter(x=>x.type==='camera').length,
  cityAtlas:window.KosmosPlanetV14.size>0,terrainV15:true,pinchZoom:true,randomLife:true,
- timeWarp1000:true,timeWarp10000:true,biography:true,renderLoopContinuing:true},null,2));
+ timeWarp1000:true,timeWarp10000:true,mobileTurbo:true,biography:true,renderLoopContinuing:true},null,2));
