@@ -4,7 +4,7 @@
 (function(root){
 'use strict';
 function create(random,genetics){
- const R=random,G=genetics,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+ const R=random,G=genetics,T12=V12Taxonomy.create(genetics),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
  let species=[],roads=[],shipments=[],history=[],nextShipment=0,nextRoad=0;
  let delivered=0,totalCargo=0,brokenProjects=0,decisions=0;
@@ -43,6 +43,7 @@ function create(random,genetics){
    if(history.length>300)history.shift();
   }
   matched.size++;a.speciesId=matched.id;
+  T12.assign(a,parent,step,matched.id);
   if(parent&&parent.speciesId!==matched.id){
    const old=speciesByID(parent.speciesId);if(old)old.descendants++;
   }
@@ -308,7 +309,7 @@ function create(random,genetics){
  }
  function view(w){
   const active=shipments.filter(s=>s.status==='transit');
-  return{species:species.length,roadCount:roads.length,
+  return{species:species.length,taxonomy:T12.view(),roadCount:roads.length,
    roads:roads.slice(-220).map(r=>({...r})),
    carriers:active.slice(-80).map(s=>({id:s.id,actor:s.courier,
     x:w.agents[s.courier-1]?.x??s.x,y:w.agents[s.courier-1]?.y??s.y,
@@ -327,6 +328,7 @@ function create(random,genetics){
    current=current.parent?speciesByID(current.parent):null;
   }
   return {id:item.id,parent:item.parent,founder:item.founder,created:item.created,
+   subspecies:T12.view().subspecies,taxonomy:T12.view(),
    count:item.size,descendants:item.descendants,originClan:item.originClan,
    ancestry:historyIDs.reverse(),genome:item.reference,
    phenotype:G.phenotype(item.reference,1),
@@ -334,19 +336,22 @@ function create(random,genetics){
     energy:a.energy,clan:a.clan,goal:a.cognition?.goal||'forage'}))};
  }
  function inspect(a){
-  return{speciesId:a.speciesId||0,species:speciesByID(a.speciesId),
+  return{speciesId:a.speciesId||0,taxonomicId:a.taxonomicId||0,
+   lineage:T12.lineage(a.taxonomicId),species:speciesByID(a.speciesId),
    episodes:(a.episodes||[]).slice(-12),cognition:a.cognition||null,
    currentDelivery:a.deliveryId||null};
  }
- function snapshot(){return{species,roads,shipments,history,nextShipment,nextRoad,
+ function snapshot(){return{species,roads,shipments,history,taxonomyState:T12.snapshot(),nextShipment,nextRoad,
   delivered,totalCargo,brokenProjects,decisions};}
  function restore(s,w){
   species=s?.species||[];roads=s?.roads||[];shipments=s?.shipments||[];
+  T12.restore(s?.taxonomyState);
   history=s?.history||[];nextShipment=s?.nextShipment||0;nextRoad=s?.nextRoad||0;
   delivered=s?.delivered||0;totalCargo=s?.totalCargo||0;
   brokenProjects=s?.brokenProjects||0;decisions=s?.decisions||0;
   for(const a of w.agents||[]){
    if(!a.speciesId)register(a,a.parents?.[0]?w.agents[a.parents[0]-1]:null,w.step||0);
+   else if(!a.taxonomicId)T12.assign(a,a.parents?.[0]?w.agents[a.parents[0]-1]:null,w.step||0,a.speciesId);
    if(!a.episodes)a.episodes=[];
    if(!a.cognition)a.cognition={goal:'forage',target:null,reward:0,values:[.3,.3,.3,.3,.3],novelty:.5,plans:0,visits:0,successes:0};
   }
