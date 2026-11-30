@@ -8,7 +8,7 @@ const canvas=$('worldCanvas'),stage=$('stage'),ctx=canvas.getContext('2d',{alpha
 const W=180,H=112,clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),fmt=n=>Math.round(Number(n)||0).toLocaleString('sv-SE');
 const palette={dwelling:'#d6bb93',farm:'#90a66b',workshop:'#c6a37a',academy:'#b7d2be',power:'#caaf87',observatory:'#afc8c0',exchange:'#e3c18d',archive:'#a3c0ae',clinic:'#b8d1b3',council:'#c9b39a',transport:'#b9ab91',factory:'#c9a58c',shipyard:'#c4b197',commons:'#9cba86',communication:'#bac1ab'};
 const colors=['#325b53','#577c5c','#9c9b69','#746e52','#8a987e','#688f94'];
-let worker=null,frame=null,geography=null,terrainCanvas=null,terrainLOD=null,paused=false,fast=false,seed=119073,active=false;
+let worker=null,frame=null,geography=null,terrainCanvas=null,terrainLOD=null,paused=false,timeScale=1,seed=119073,active=false;
 let selectedCity=null,selectedAgent=null,followAgentId=0,detail=null,worldZoom=1;
 let activePane='overview';
 let view={x:90,y:56,zoom:1},target={x:90,y:56,zoom:1};
@@ -866,6 +866,16 @@ function updatePanel(){
  ['eMaterials',(e.materialsMoved||0)+(trade.goodsMoved||0)],['eRoads',e.roads]];
  for(const [k,v] of pairs)$(k).textContent=fmt(v);
  $('tickLabel').textContent='STEG '+fmt(m.ticks);
+ if(m.timeScale!==undefined){
+  const achieved=Number.isFinite(m.achievedScale)?m.achievedScale:0;
+  const cycles=Number.isFinite(m.actualCycleRate)?m.actualCycleRate:0;
+  $('effectiveSpeed').textContent=paused?'PAUSAD':
+   'SIMTID ×'+achieved.toLocaleString('sv-SE',{maximumFractionDigits:1})+
+   ' · '+cycles.toLocaleString('sv-SE',{maximumFractionDigits:0})+' CYKLER/S';
+  $('effectiveSpeed').title='Begärd acceleration: ×'+m.timeScale+
+   '. Uppmätt verklig simtid ×'+achieved+' och '+cycles+
+   ' faktiskt genomförda biologiska cykler per sekund. Processorn kan begränsa hastigheten.';
+ }
  $('runState').textContent=paused?'PAUSAD':'SIMULERAR';
  const sites=(frame.sites||[]).slice().sort((a,b)=>(b.assetCount||0)-(a.assetCount||0));
  const featured=sites[0],out=$('featuredCity');out.replaceChildren();
@@ -1042,15 +1052,25 @@ function openPanel(p){
  if(frame)updatePanel();
 }
 function initWorker(supplied,restore){
- worker?.terminate();worker=new Worker('./life-worker-v9.js');
+ worker?.terminate();worker=new Worker('./life-worker-v9.js?rev=14-3-turbo');
  seed=Number(supplied)>>>0||119073;sampleMap.clear();window.KosmosArtV13?.clear();window.KosmosPlanetV14?.clear();terrainLOD?.dispose();terrainLOD=null;frame=null;geography=null;terrainCanvas=null;centered=false;
  selectedCity=null;selectedAgent=null;followAgentId=0;cameraOverride=false;follow=true;paused=false;
+ timeScale=Number(restore?.timeScale)||1;
+ $('timeScaleSelect').value=String(timeScale);
+ $('speedBtn').textContent=timeScale>=1000?'▶ ×1':'⚡ ×1000';
+ $('effectiveSpeed').textContent='MÄTER HASTIGHET';
  $('seedInput').value=seed;$('seedLabel').textContent='FRÖ '+seed;
  $('inspector').classList.add('hidden');
  worker.onerror=e=>{announce('Kunde inte starta simulationsmotorn.');$('runState').textContent='MOTORFEL';};
  worker.onmessage=e=>{
   const msg=e.data||{};
-  if(msg.type==='ready'){$('runState').textContent='SIMULERAR';}
+  if(msg.type==='ready'){
+   $('runState').textContent='SIMULERAR';
+   const received=Number(msg.timeScale)||1;
+   timeScale=received;
+   $('timeScaleSelect').value=String(received);
+   $('speedBtn').textContent=received>=1000?'▶ ×1':'⚡ ×1000';
+  }
   else if(msg.type==='world'){
    geography=msg;generateTerrain();if(frame&&!centered)centerOnLife();
   }
@@ -1102,6 +1122,12 @@ function initWorker(supplied,restore){
     a.download='KOSMOSSCAN-V13-'+seed+'.json';document.body.append(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),4000);announce('Världen har exporterats.');
    }catch(error){announce('Kunde inte exportera värld: '+error.message)}
+  }
+  else if(msg.type==='timeScale'){
+   timeScale=Number(msg.value)||1;
+   $('timeScaleSelect').value=String(timeScale);
+   $('speedBtn').textContent=timeScale>=1000?'▶ ×1':'⚡ ×1000';
+   $('effectiveSpeed').textContent='MÄTER HASTIGHET';
   }
   else if(msg.type==='paused'){$('runState').textContent='PAUSAD';}
   else if(msg.type==='error'){$('runState').textContent='MOTORFEL';announce('Motorn rapporterade fel: '+msg.message);console.error(msg.message);}
@@ -1177,7 +1203,20 @@ for(const [id,k] of [['layerBuildings','buildings'],['layerRoads','roads'],['lay
 document.querySelectorAll('.viewtab').forEach(b=>b.onclick=()=>openPanel(b.dataset.panel));
 $('closeInspector').onclick=()=>$('inspector').classList.add('hidden');
 $('pauseBtn').onclick=()=>{paused=!paused;send({type:paused?'pause':'resume'});$('pauseBtn').textContent=paused?'▶ FORTSÄTT':'Ⅱ PAUSA'};
-$('speedBtn').onclick=()=>{fast=!fast;send({type:'setSpeed',fast});$('speedBtn').textContent=fast?'▶ NORMAL':'▶▶ ×4';announce(fast?'Samhällsarbetet accelereras ×4.':'Normal samhällshastighet.')};
+function chooseTimeScale(value){
+ const valueNum=Number(value)||1;
+ const options=[1,10,100,1000,5000,10000];
+ const next=options.includes(valueNum)?valueNum:1;
+ timeScale=next;
+ $('timeScaleSelect').value=String(next);
+ $('speedBtn').textContent=next>=1000?'▶ ×1':'⚡ ×1000';
+ $('effectiveSpeed').textContent='MÄTER HASTIGHET';
+ send({type:'setTimeScale',value:next});
+ announce(next===1?'Normal tidshastighet.':
+  'Målhastighet ×'+next+' aktiverad. Faktisk acceleration beror på hur snabbt motorn hinner utföra riktiga simulationsteg.');
+}
+$('timeScaleSelect').onchange=e=>chooseTimeScale(e.target.value);
+$('speedBtn').onclick=()=>chooseTimeScale(timeScale>=1000?1:1000);
 $('newBtn').onclick=()=>{initWorker($('seedInput').value||Math.floor(Math.random()*4294967295));announce('Ett nytt universum har startats.')};
 $('saveBtn').onclick=()=>send({type:'checkpoint'});
 $('loadBtn').onclick=()=>$('loadFile').click();
