@@ -1058,6 +1058,7 @@ function initWorker(supplied,restore){
  timeScale=Number(restore?.timeScale)||1;
  $('timeScaleSelect').value=String(timeScale);
  $('speedBtn').textContent=timeScale>=1000?'▶ ×1':'⚡ ×1000';
+ $('turboMapBtn').classList.toggle('is-turbo',timeScale>=1000);
  $('effectiveSpeed').textContent='MÄTER HASTIGHET';
  $('seedInput').value=seed;$('seedLabel').textContent='FRÖ '+seed;
  $('inspector').classList.add('hidden');
@@ -1070,6 +1071,7 @@ function initWorker(supplied,restore){
    timeScale=received;
    $('timeScaleSelect').value=String(received);
    $('speedBtn').textContent=received>=1000?'▶ ×1':'⚡ ×1000';
+   $('turboMapBtn').classList.toggle('is-turbo',received>=1000);
   }
   else if(msg.type==='world'){
    geography=msg;generateTerrain();if(frame&&!centered)centerOnLife();
@@ -1127,6 +1129,7 @@ function initWorker(supplied,restore){
    timeScale=Number(msg.value)||1;
    $('timeScaleSelect').value=String(timeScale);
    $('speedBtn').textContent=timeScale>=1000?'▶ ×1':'⚡ ×1000';
+ $('turboMapBtn').classList.toggle('is-turbo',timeScale>=1000);
    $('effectiveSpeed').textContent='MÄTER HASTIGHET';
   }
   else if(msg.type==='paused'){$('runState').textContent='PAUSAD';}
@@ -1210,6 +1213,7 @@ function chooseTimeScale(value){
  timeScale=next;
  $('timeScaleSelect').value=String(next);
  $('speedBtn').textContent=next>=1000?'▶ ×1':'⚡ ×1000';
+ $('turboMapBtn').classList.toggle('is-turbo',next>=1000);
  $('effectiveSpeed').textContent='MÄTER HASTIGHET';
  send({type:'setTimeScale',value:next});
  announce(next===1?'Normal tidshastighet.':
@@ -1217,6 +1221,7 @@ function chooseTimeScale(value){
 }
 $('timeScaleSelect').onchange=e=>chooseTimeScale(e.target.value);
 $('speedBtn').onclick=()=>chooseTimeScale(timeScale>=1000?1:1000);
+$('turboMapBtn').onclick=()=>$('speedBtn').onclick();
 $('newBtn').onclick=()=>{initWorker($('seedInput').value||Math.floor(Math.random()*4294967295));announce('Ett nytt universum har startats.')};
 $('saveBtn').onclick=()=>send({type:'checkpoint'});
 $('loadBtn').onclick=()=>$('loadFile').click();
