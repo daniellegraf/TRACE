@@ -341,8 +341,14 @@ function create(random,genetics,taxonomy){
     x:w.agents[s.courier-1]?.x??s.x,y:w.agents[s.courier-1]?.y??s.y,
     destination:s.to,amount:s.amount,kind:s.kind})),
    cargoDelivered:delivered,materialsMoved:+totalCargo.toFixed(1),
-   speciesPreview:species.slice(-18).map(s=>({id:s.id,parent:s.parent,created:s.created,
-    founder:s.founder,kind:s.kind,count:s.size})),
+   speciesPreview:species.slice(-18).map(s=>{
+    const morph=G.phenotype(s.reference,1);
+    return{id:s.id,parent:s.parent,created:s.created,
+     founder:s.founder,kind:s.kind,count:s.size,
+     trophic:morph.trophic,locomotion:morph.locomotion,
+     anatomy:{id:s.founder,nodes:morph.nodes.slice(0,65),
+      color:morph.color,segments:morph.segments,heading:0,maturity:1}};
+   }),
    events:history.slice(-16)};
  }
  function inspectSpecies(id,w){
