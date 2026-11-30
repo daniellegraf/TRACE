@@ -229,14 +229,22 @@ function worldScene(){
   drawBuilding(asset,p,s);
   drawn.push({kind:'asset',data:asset,x:p.x,y:p.y});
  }
- const liveProjects=(city.active||[]).slice(0,4);
- for(let i=0;i<liveProjects.length;i++){
-  const project=liveProjects[i],x=w*(.15+i*.23),y=h*.14;
-  circle(x,y,7,'rgba(43,106,95,.75)','#a9ffdc');
+ // V11: a project is visible where its foundation was planned.
+ for(const project of (city.active||[]).slice(0,10)){
+  const p=assetPoint(project,w,h);
+  if(!Number.isFinite(p.x)||!Number.isFinite(p.y))continue;
   const progress=clamp(project.work/Math.max(1,project.required),0,1);
-  ctx.strokeStyle='#90f4b8';ctx.lineWidth=3;ctx.beginPath();
-  ctx.arc(x,y,12,-Math.PI/2,-Math.PI/2+Math.PI*2*progress);ctx.stroke();
-  label((project.title||'Projekt').slice(0,16),x,y+26,'#b2dcc6','9px system-ui');
+  const s=clamp(9*Math.pow(sceneZoom,.7),7,25);
+  ctx.save();ctx.setLineDash([3,3]);ctx.lineWidth=1.1;
+  ctx.strokeStyle='rgba(255,208,142,.92)';
+  ctx.strokeRect(p.x-s,p.y-s*.8,s*2,s*1.6);
+  ctx.setLineDash([]);
+  line(p.x-s,p.y+s*.95,p.x+s,p.y+s*.95,'#24555a',3);
+  line(p.x-s,p.y+s*.95,p.x-s+2*s*progress,p.y+s*.95,'#e9c47a',3);
+  circle(p.x,p.y,3,'#ffdca2');
+  ctx.restore();
+  if(w>470)label((project.title||'BYGGE').slice(0,14)+' '+Math.floor(progress*100)+'%',
+    p.x,p.y-s-7,'#ffdda7','9px system-ui');
  }
  // V11: individuals occupy their real simulated world coordinates.
  // The previous roster in neat rows created the illusion of citizens who
