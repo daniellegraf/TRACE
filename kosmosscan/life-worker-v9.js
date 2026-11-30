@@ -6,7 +6,7 @@
 'use strict';
 importScripts('./life-genetics-v7.js','./life-technology-v7.js','./life-society-v9.js','./life-emergence-v11.js');
 const G7=V7Genetics.create(rand),T7=V7Technology.create(rand),S9=V9Society.create(rand),E11=V11Emergence.create(rand,G7);
-const V7_VERSION='11.0.0';
+const V7_VERSION='12.0.0';
 let v11Context=null;
 let rateFactor=1,biologyFactor=1,mutationEnabled=true,learningEnabled=true,cultureEnabled=true;
 let biologicalCycles=0,sexualBirths=0,clonalBirths=0,lineageBranches=0,bodyComplexity=1;
@@ -703,7 +703,19 @@ function render(){
   for(const city of cities.slice(-110))landmarks.set(city.id,city);
   visibleCities=[...landmarks.values()];
  }
- const summaries=visibleCities.map(siteSummary);
+ const summaries=visibleCities.map(c=>{
+  const summary=siteSummary(c);
+  summary.assets=(c.assets||[]).slice(-180).map(a=>({
+   id:a.id,kind:a.kind,x:a.x,y:a.y,modules:a.modules?.length||0,capacity:a.capacity||1,
+   author:a.author||null,title:a.title||''
+  }));
+  summary.works=(c.projects||[]).filter(p=>p.status==='active').slice(-14).map(p=>({
+   id:p.id,kind:p.kind,title:p.title,x:p.x,y:p.y,
+   progress:Math.max(0,Math.min(1,(p.work||0)/Math.max(1,p.required||1)))
+  }));
+  summary.radius=Math.min(13,2.1+Math.sqrt(Math.max(1,summary.assets.length))*0.37);
+  return summary;
+ });
  const v11=E11.view({agents});
  const paths=v11.roads.filter(r=>r.from&&r.to).map(r=>[r.from,r.to]);
  const craft=flights.slice(-24).map(f=>({x:f.x,y:f.y,id:f.id,
@@ -754,7 +766,7 @@ function saveSnapshot(){
  };
 }
 function restoreSnapshot(s){
- if(!s||(s.version!==V7_VERSION&&s.version!=='9.0.0'&&s.version!=='8.0.0'&&s.version!=='7.0.0')||!Array.isArray(s.agents)||!Array.isArray(s.clans))
+ if(!s||(s.version!==V7_VERSION&&s.version!=='11.0.0'&&s.version!=='9.0.0'&&s.version!=='8.0.0'&&s.version!=='7.0.0')||!Array.isArray(s.agents)||!Array.isArray(s.clans))
   throw Error('Ogiltig sparfil eller fel version av livsmotorn.');
  const names=['seed','rng','id','step','clock','agents','clans','cities','messages','inventions',
   'milestones','flights','ancestry','nutrition','signal','terrain','temperature','water',
@@ -847,7 +859,10 @@ onmessage=event=>{
  if(m.type==='start'){
   if(timer!==null)clearTimeout(timer);const supplied=m.seed||((Math.random()*4294967295)>>>0);
   setup(supplied);live=true;paused=false;last=0;clock=0;
-  postMessage({type:'ready',seed,baseline:125});render();heartbeat();
+  postMessage({type:'ready',seed,baseline:125});
+  postMessage({type:'world',width:W,height:H,
+   terrain:terrain.slice(),water:water.slice(),temperature:temperature.slice()});
+  render();heartbeat();
  }else if(m.type==='pause'){
   paused=true;if(timer!==null){clearTimeout(timer);timer=null;}postMessage({type:'paused'});
  }else if(m.type==='resume'){
@@ -873,6 +888,8 @@ onmessage=event=>{
    restoreSnapshot(m.data);
    live=true;paused=false;last=0;
    postMessage({type:'ready',seed,baseline:agents.length,restored:true});
+   postMessage({type:'world',width:W,height:H,
+    terrain:terrain.slice(),water:water.slice(),temperature:temperature.slice()});
    render();heartbeat();
   }catch(e){postMessage({type:'error',message:'Återställning misslyckades: '+e.message});}
  }else if(m.type==='integrity'){
