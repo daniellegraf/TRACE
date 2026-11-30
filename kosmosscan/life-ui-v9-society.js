@@ -209,7 +209,7 @@ function worldScene(){
   ctx.font='bold 11px ui-monospace,monospace';ctx.textAlign='left';ctx.fillStyle='#c0f7e1';
   ctx.fillText('◈ '+(city.era||'TIDIG KULTUR').toUpperCase()+' · '+(city.assetsTotal||0)+' BYGGNADER',15,23);
   ctx.font='10px ui-monospace,monospace';ctx.fillStyle='#82bcaf';
-  ctx.fillText('1 byggnad = 1 slutfört projekt · dra för att utforska',15,39);
+  ctx.fillText('Byggnader = slutförda projekt · varelser = riktiga koordinater',15,39);
  circle(cx,cy,Math.min(w,h)*.38,'rgba(49,102,84,.12)','rgba(82,157,123,.18)');
  // Cultural center; arcs evoke connected infrastructure without fake extra buildings.
  ctx.lineWidth=1.2;
@@ -238,16 +238,33 @@ function worldScene(){
   ctx.arc(x,y,12,-Math.PI/2,-Math.PI/2+Math.PI*2*progress);ctx.stroke();
   label((project.title||'Projekt').slice(0,16),x,y+26,'#b2dcc6','9px system-ui');
  }
- const citizens=(city.citizens||[]).slice(0,20);
- const time=frame?.metrics?.ticks||0;
- for(let i=0;i<citizens.length;i++){
-  const p=citizens[i],col=i%10,row=(i/10)|0;
-  // Place each tracked citizen near a stable schematic activity station.
-  const px=w*(.09+col*.091)+(Math.sin(time*.09+p.id)*2.8);
-  const py=h*(.75+row*.115)+(Math.cos(time*.085+p.id)*2);
-  drawIndividual(p,px,py,clamp(w/85,4.3,8));
-  if(w>470||i%2===0)label(p.name,px,py+14,'#b6e4d1','9px ui-monospace,monospace');
+ // V11: individuals occupy their real simulated world coordinates.
+ // The previous roster in neat rows created the illusion of citizens who
+ // never actually moved through the city; no fabricated positions remain.
+ const citizens=(city.citizens||[]).slice(0,25);
+ const span=20/Math.sqrt(sceneZoom),pxPerWorld=Math.min(w,h)*.33*sceneZoom/17;
+ const wrap=(v,period)=>((v+period/2)%period+period)%period-period/2;
+ for(const p of citizens){
+  if(!Number.isFinite(p.x)||!Number.isFinite(p.y))continue;
+  const dx=wrap(p.x-city.x,180),dy=wrap(p.y-city.y,112);
+  if(Math.abs(dx)>span||Math.abs(dy)>span)continue;
+  const px=cx+dx*pxPerWorld,py=cy+dy*pxPerWorld;
+  if(px<12||py<50||px>w-12||py>h-25)continue;
+  drawIndividual(p,px,py,clamp(w/105,3.4,7));
+  if(w>520)label(p.name,px,py+15,'#b6e4d1','9px ui-monospace,monospace');
   drawn.push({kind:'person',data:p,x:px,y:py});
+ }
+ // A drawn courier is a known organism with reserved material cargo.
+ for(const carrier of frame?.v11?.carriers||[]){
+  if(carrier.destination!==city.id)continue;
+  const dx=wrap(carrier.x-city.x,180),dy=wrap(carrier.y-city.y,112);
+  if(Math.abs(dx)>span||Math.abs(dy)>span)continue;
+  const px=cx+dx*pxPerWorld,py=cy+dy*pxPerWorld;
+  if(px<10||px>w-10||py<48||py>h-28)continue;
+  circle(px,py,5,'#ffc886','#fff0c9');
+  ctx.strokeStyle='rgba(255,197,109,.8)';ctx.lineWidth=1.4;
+  ctx.beginPath();ctx.moveTo(px-8,py);ctx.lineTo(px-13,py);ctx.stroke();
+  if(w>460)label('FRISKT MATERIAL '+carrier.amount.toFixed(1),px+5,py-12,'#ffdfb0','9px system-ui');
  }
  ctx.strokeStyle='rgba(162,255,209,.28)';ctx.lineWidth=1;
  ctx.beginPath();ctx.moveTo(12,h*.67);ctx.lineTo(w-12,h*.67);ctx.stroke();
