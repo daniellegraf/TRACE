@@ -42,7 +42,7 @@ let socialSpeed=1,socialEffort=1,extraPlanetary=0;
 // represented as performed. Rendering stays bound to real elapsed time.
 let timeScale=1,virtualDebt=0,achievedScale=1,actualCycleRate=0;
 let speedSampleClock=0,speedSampleCycles=0;
-const SIM_QUANTUM=24,MAX_TURBO_TICKS=128,TURBO_WORK_BUDGET=10;
+const SIM_QUANTUM=24,MAX_TURBO_TICKS=2048,TURBO_WORK_BUDGET=10;
 function rand(){let x=rng|0;x^=x<<13;x^=x>>>17;x^=x<<5;rng=x|0;return(x>>>0)/4294967296;}
 function between(a,b){return a+(b-a)*rand();}
 function pick(a){return a[(rand()*a.length)|0];}
