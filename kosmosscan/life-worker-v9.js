@@ -4,9 +4,10 @@
    generated from causal combinations. NOT a model of real biological history.
 */
 'use strict';
-importScripts('./life-genetics-v7.js','./life-technology-v7.js','./life-society-v9.js','./life-taxonomy-v12.js','./life-emergence-v11.js','./life-economy-v12.js');
+importScripts('./life-genetics-v7.js','./life-technology-v7.js','./life-society-v9.js','./life-taxonomy-v12.js','./life-emergence-v11.js','./life-economy-v12.js','./life-v14.js');
 const G7=V7Genetics.create(rand),T7=V7Technology.create(rand),S9=V9Society.create(rand),E11=V11Emergence.create(rand,G7,V12Taxonomy),E12=V12Economy.create(rand);
-const V7_VERSION='13.0.0';
+const V7_VERSION='14.0.0';
+let L14=V14Lives.create(1);
 let v11Context=null;
 let rateFactor=1,biologyFactor=1,mutationEnabled=true,learningEnabled=true,cultureEnabled=true;
 let biologicalCycles=0,sexualBirths=0,clonalBirths=0,lineageBranches=0,bodyComplexity=1;
@@ -120,6 +121,7 @@ function organism(parent=null,clan=null,mate=null){
   attachments:0,production:0,language:0,intent:0,spoken:0};
  agents.push(a);c.members++;maxGen=Math.max(maxGen,a.gen);
  E11.register(a,parent,step);
+ L14.birth(a,parent,mate,step);
  if(parent){
   if(dev.geneticComplexity>(parent.g.bio?.development.length||0))bodyEvents++;
   birthMarks.push({x:a.x,y:a.y,at:clock,id:a.id});
@@ -129,6 +131,7 @@ function organism(parent=null,clan=null,mate=null){
 }
 function setup(newSeed){
  rng=(newSeed||123456789)|0;seed=newSeed>>>0;id=0;step=0;clock=0;
+ L14=V14Lives.create(seed);
  messages=[];inventions=[];milestones=[];flights=[];clans=[];cities=[];agents=[];socialSpeed=1;extraPlanetary=0;
  sexualBirths=0;clonalBirths=0;lineageBranches=0;bodyComplexity=1;maxGeneticParts=0;
  rewardImprovement=0;learningTrials=0;lastBenchmark=null;signalsShared=0;signalSuccess=0;
@@ -446,6 +449,7 @@ function foundCity(c,founder=null){
   districtCounts:{},localRoads:[],jobs:0,
   assets:[],assetCounts:{},stock:{material:0,food:0}};
  c.cities.push(city.id);cities.push(city);c.resources.material-=5;
+ if(founder)L14.founded(founder,city,step);
  architectureEvents++;
  speech(c,'grundande',c.name+' grundade bosättningen '+city.name+'. Byggnaderna kräver arbetsinsatser och leveranser.',[0,3,4,5],{city:city.id});
  addEvent('city','NY BOSÄTTNING: '+city.name+' grundades; byggandet återstår.',c.id);
@@ -533,6 +537,7 @@ function invent(c,actor=null){
   complexity,parents,uses:0,detail:'Kombination av '+COMPONENTS[a]+' och '+COMPONENTS[b]+' för '+EFFECTS[effect]+'.',
   type:effect===8?'framdrift':effect===10?'koordination':'uppfinning'};
  inventions.push(inv);c.inventions.push(inv.id);c.inventionKeys.add(fingerprint);innovations++;
+ if(actor)L14.invented(actor,inv,step);
  const location=cities.find(city=>city.clan===c.id);
  if(location){location.inventions.push(inv.id);if(location.inventions.length>36)location.inventions.shift();}
  speech(c,'uppfinning',c.name+' skapade '+inv.name+' genom att kombinera '+inv.parts.join(' och ')+'.',
@@ -611,7 +616,8 @@ function culturalFission(preferred=null,leader=null){
   for(const a of moved)a.clan=parent.id;
   return false;
  }
- for(const a of moved){a.x=mod(a.x+between(-1.5,1.5),W);a.y=mod(a.y+between(-1.5,1.5),H);}
+ for(const a of moved){L14.migrate(a,parent.id,index,step);
+  a.x=mod(a.x+between(-1.5,1.5),W);a.y=mod(a.y+between(-1.5,1.5),H);}
  group.members=migrated;parent.members-=migrated;clans.push(group);
  parent.resources.material=Math.max(0,parent.resources.material-group.resources.material);
  parent.resources.food=Math.max(0,parent.resources.food-group.resources.food);
@@ -635,7 +641,7 @@ function liveSociety(city){
 }
 function societyWorld(){
  return{agents,clans,cities,step,seed,nutrition,water,terrain,
-  pos,foundCity,invent,addEvent,emergence:E11,
+  pos,foundCity,invent,addEvent,emergence:E11,life:L14,
   fission:(c,leader)=>culturalFission(c,leader),
   buildings:()=>{buildings++;architectureEvents++;}};
 }
@@ -668,6 +674,7 @@ function metrics(){
  reproductionTarget:18*rateFactor,sexualBirths,clonalBirths,lineageBranches,
  geneticParts:maxGeneticParts,bodyComplexity,environmentChanges,signalsShared,signalSuccess,failedPrototypes,
  emergence:E11.diagnostics(),economy:E12.view({agents,cities}),
+ personalHistories:L14.diagnostics(),
  biologyFactor,rateFactor,cultureEnabled,learningEnabled,mutationEnabled,
  benchmark:benchmarks,biologicalCycles};
 }
@@ -833,6 +840,7 @@ function render(){
   spotlight:liveSociety(selectedSociety?cities[selectedSociety-1]:
    (cities.length?cities.reduce((best,c)=>((c.assets?.length||0)>(best.assets?.length||0)?c:best)):null)),
   messages:messages.slice(0,35),discoveries:inventions.slice(-28).reverse(),specimens,
+  lifeHistory:L14.diagnostics().recent,
   events:milestones.slice(0,14),clans:clans.map(c=>({id:c.id,name:c.name,hue:c.hue,
    people:c.members,knowledge:bits(c.knowledge),inventions:c.inventions.length,
    cities:c.cities.length,languageAge:c.languageAge,parentCulture:c.parentCulture}))},
@@ -852,11 +860,12 @@ function saveSnapshot(){
   extraPlanetary,biologicalCycles,saves,failedPrototypes,failedExperiments,
  camera,birthMarks,culturesFounded,architectureEvents,bodyEvents,
  trophicInteractions,predationInteractions,mutualisticInteractions,viabilitySelections,
- societyState:S9.snapshot(),emergenceState:E11.snapshot(),economyState:E12.snapshot(),selectedSociety
+ societyState:S9.snapshot(),emergenceState:E11.snapshot(),economyState:E12.snapshot(),
+  lifeState:L14.snapshot(),selectedSociety
  };
 }
 function restoreSnapshot(s){
- if(!s||(s.version!==V7_VERSION&&s.version!=='12.0.0'&&s.version!=='11.0.0'&&s.version!=='9.0.0'&&s.version!=='8.0.0'&&s.version!=='7.0.0')||!Array.isArray(s.agents)||!Array.isArray(s.clans))
+ if(!s||(s.version!==V7_VERSION&&s.version!=='13.0.0'&&s.version!=='12.0.0'&&s.version!=='11.0.0'&&s.version!=='9.0.0'&&s.version!=='8.0.0'&&s.version!=='7.0.0')||!Array.isArray(s.agents)||!Array.isArray(s.clans))
   throw Error('Ogiltig sparfil eller fel version av livsmotorn.');
  const names=['seed','rng','id','step','clock','agents','clans','cities','messages','inventions',
   'milestones','flights','ancestry','nutrition','signal','terrain','temperature','water',
@@ -907,6 +916,7 @@ function restoreSnapshot(s){
   if(!(a.memory instanceof Float32Array))a.memory=new Float32Array(a.memory);
  }
  E11.restore(s.emergenceState,{agents,step});E12.restore(s.economyState);
+ L14=V14Lives.create(seed);L14.restore(s.lifeState);
  v11Context={W,H,pos,nutrition,clans,cities,agents,step,
   cityNear:a=>E11.cityNear(a,v11Context)};
 }
@@ -1002,6 +1012,10 @@ onmessage=event=>{
   postMessage({type:'speciesDetail',data:E11.inspectSpecies(m.id,{agents})});
  }else if(m.type==='inspectTaxon'){
   postMessage({type:'taxonDetail',data:E11.inspectTaxon(m.id)});
+ }else if(m.type==='randomLife'){
+  const a=L14.randomLife(agents,m.mode==='interesting');
+  postMessage({type:'randomLife',mode:m.mode==='interesting'?'interesting':'random',
+   id:a?.id||null,population:agents.length});
  }else if(m.type==='inspectCitizen'){
   const a=agents[(+m.id||1)-1];
   postMessage({type:'citizenDetail',person:a?{
@@ -1015,6 +1029,7 @@ onmessage=event=>{
   postMessage({type:'organismDetail',id:m.id,agent:a?
     {id:a.id,gen:a.gen,clan:a.clan,parents:a.parents,lineage:a.lineage,
      genome:a.g.bio,body:G7.phenotype(a.g.bio,a.maturity),memory:Array.from(a.memory),
+     life:L14.inspect(a,agents,cities),
      brain:a.g.brain,fitness:a.fitness,learning:a.learning,agency:S9.citizen(a),
      emergence:E11.inspect(a),
      lineagePath:(function(){const path=[];let current=a,safety=0;
