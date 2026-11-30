@@ -40,8 +40,8 @@ for(const test of tests){
   drawImage(...p){calls.push({type:'image',p})}
  };
  // Inject exactly one fallback terrain atlas in the same camera context.
- new Function('ctx','size','coord','terrainLOD','terrainCanvas',terrainCode+
-   'return drawTerrain;')(ctx,size,coord,null,{} )();
+ new Function('ctx','size','coord','W','H','terrainLOD','terrainCanvas',terrainCode+
+   'return drawTerrain;')(ctx,size,coord,180,112,null,{} )();
  const images=calls.filter(x=>x.type==='image');
  assert.equal(images.length,1,test.label+': never duplicate terrain tiles');
  assert(Math.abs(images[0].p[1]-tl.x)<.001&&
