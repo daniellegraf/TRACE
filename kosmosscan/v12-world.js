@@ -709,7 +709,7 @@ function initWorker(supplied,restore){
    try{
     const blob=new Blob([JSON.stringify(msg.data,pack)],{type:'application/json'});
     const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;
-    a.download='KOSMOSSCAN-V12-'+seed+'.json';document.body.append(a);a.click();a.remove();
+    a.download='KOSMOSSCAN-V13-'+seed+'.json';document.body.append(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),4000);announce('Världen har exporterats.');
    }catch(error){announce('Kunde inte exportera värld: '+error.message)}
   }
