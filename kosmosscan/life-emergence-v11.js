@@ -141,8 +141,18 @@ function create(random,genetics){
   if(!city)return null;
   const other=w.cities.filter(x=>x.id!==city.id&&x.clan===city.clan)
    .sort((a,b)=>distance(a,city)-distance(b,city))[0];
-  const end=other||{x:clamp(city.x+(R()-.5)*18,0,w.W-1),
-   y:clamp(city.y+(R()-.5)*18,0,w.H-1),id:null};
+  // Without a second city, build a useful local connection to an actual
+  // productive terrain cell. Never pick an arbitrary decorative endpoint.
+  let destination=null,quality=-Infinity;
+  if(!other){for(let k=0;k<36;k++){
+    const angle=k*Math.PI/18,r=6+(k%5)*1.5;
+    const x=clamp(city.x+Math.cos(angle)*r,0,w.W-1);
+    const y=clamp(city.y+Math.sin(angle)*r,0,w.H-1);
+    const j=w.pos(x,y),q=(w.terrain[j]>=2?.8:.1)+(w.nutrition[j]||0)+
+      (w.water[j]||0)*.2;
+    if(q>quality){quality=q;destination={x,y,id:null};}
+  }}
+  const end=other||destination;
   if(other&&roads.some(x=>(x.from===city.id&&x.to===other.id)||(x.from===other.id&&x.to===city.id)))return null;
   const road={id:++nextRoad,from:city.id,to:end.id||null,
    x1:city.x,y1:city.y,x2:end.x,y2:end.y,
@@ -209,6 +219,18 @@ function create(random,genetics){
   if(shipments.length>500)shipments=shipments.filter(s=>s.status==='transit').concat(
    shipments.filter(s=>s.status!=='transit').slice(-100));
  }
+ // Only a genuinely constructed road makes travel faster.
+ function roadEffect(a){
+  if(!a.deliveryId||!roads.length)return 1;
+  let factor=1;
+  for(let i=roads.length-1;i>=0&&i>=roads.length-230;i--){
+   const r=roads[i],vx=r.x2-r.x1,vy=r.y2-r.y1;
+   const t=clamp(((a.x-r.x1)*vx+(a.y-r.y1)*vy)/Math.max(.01,vx*vx+vy*vy),0,1);
+   const dx=a.x-r.x1-t*vx,dy=a.y-r.y1-t*vy;
+   if(dx*dx+dy*dy<3.2){r.usage++;factor=Math.min(1.45,1.17+r.capacity*.035);break;}
+  }
+  return factor;
+ }
  function view(w){
   const active=shipments.filter(s=>s.status==='transit');
   return{species:species.length,roadCount:roads.length,
@@ -257,7 +279,7 @@ function create(random,genetics){
  function diagnostics(){return{species:species.length,roads:roads.length,
   inTransit:shipments.filter(s=>s.status==='transit').length,delivered,
   materialsMoved:totalCargo,cognitiveDecisions:decisions};}
- return{register,agentTick,dispatch,complete,cityNear,inspect,inspectSpecies,snapshot,restore,view,diagnostics};
+ return{register,agentTick,dispatch,complete,roadEffect,cityNear,inspect,inspectSpecies,snapshot,restore,view,diagnostics};
 }
 root.V11Emergence={create};
 })(typeof self!=='undefined'?self:globalThis);
