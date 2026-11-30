@@ -420,8 +420,12 @@ function exploration(a,c,city,w){
    if(c.dissent>9&&c.members>90&&typeof w.fission==='function'&&R()<.13){
     if(w.fission(c,a))c.dissent=0;
    }
+   const reason=choose(['resursbrist','miljöpåverkan','alternativ forskning','social konflikt']);
    log(w,'disagreement',a,city,p.name+' motsatte sig prioriteringen av '+concern.title+'.',
-    {project:concern.id,reason:choose(['resursbrist','miljöpåverkan','alternativ forskning','social konflikt'])});
+    {project:concern.id,reason});
+   // Only an already built council can open a formal case. Without one,
+   // this remains an ordinary informal disagreement.
+   w.civics?.dispute(w,a,city,concern,reason);
   }
  }
  function maybeFound(a,c,w){
