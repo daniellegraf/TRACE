@@ -969,7 +969,9 @@ function advanceSimulation(simMs){
 function heartbeat(){
  if(!live||paused)return;
  const now=performance.now();
- const dt=last?clamp(now-last,0,150):24;
+ // Legacy 1× ecology/reproduction uses actual elapsed time (up to 600ms).
+ // Turbo caps just the virtual-time input to avoid giant catch-up spikes.
+ const dt=last?clamp(now-last,0,timeScale===1?600:150):24;
  last=now;
  try{
   if(timeScale===1){
