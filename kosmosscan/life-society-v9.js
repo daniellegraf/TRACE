@@ -199,7 +199,8 @@ function create(random){
   // A road over long geography requires more resources and labor.
   if(concept.kind==='transport'){
    const neighbours=w.cities.filter(x=>x.clan===city.clan&&x.id!==city.id);
-   const nearest=neighbours.reduce((d,x)=>Math.min(d,Math.hypot(x.x-city.x,x.y-city.y)),12);
+   const actualNearest=neighbours.reduce((d,x)=>Math.min(d,Math.hypot(x.x-city.x,x.y-city.y)),Infinity);
+   const nearest=Number.isFinite(actualNearest)?actualNearest:12;
    costs*=1+Math.min(2,nearest/24);
    effort*=1+Math.min(2,nearest/20);
   }
@@ -209,6 +210,11 @@ function create(random){
    sourceIdea:novel?.id||null,sourceEffect:novel?.effect||null,
    founder:a.id,founderName:p.name,tech:concept.tech,
    need:concept.needs,created:w.step,
+   // Keep the same location throughout planning, construction and operation.
+   x:Math.cos((city.assets?.length+city.projects.filter(q=>q.status==='active').length+1)*2.39996)*
+     Math.min(.92,Math.sqrt((city.assets?.length||0)+city.projects.length+1)*.078),
+   y:Math.sin((city.assets?.length+city.projects.filter(q=>q.status==='active').length+1)*2.39996)*
+     Math.min(.92,Math.sqrt((city.assets?.length||0)+city.projects.length+1)*.078),
    status:'active',work:0,spent:0,required:+effort.toFixed(2),
    materialCost:+costs.toFixed(2),workers:[],contributions:[],stages:['idé','samordning','bygge'],
    outcome:null};
@@ -255,7 +261,8 @@ function create(random){
    const assetIndex=(city.assets?.length||0),ang=assetIndex*2.39996;
    const radial=Math.min(.92,Math.sqrt(assetIndex+1)*.078);
    const asset={id:project.id,kind:project.kind,title:project.title,
-    x:Math.cos(ang)*radial,y:Math.sin(ang)*radial,
+    x:Number.isFinite(project.x)?project.x:Math.cos(ang)*radial,
+    y:Number.isFinite(project.y)?project.y:Math.sin(ang)*radial,
     author:project.founder,workers:project.workers.length,
     value:1+Math.log2(1+project.contributions.length),created:w.step,
     function:project.need};
