@@ -880,6 +880,8 @@ onmessage=event=>{
   selectedSociety=+m.id||0;
   const data=selectedSociety?liveSociety(cities[selectedSociety-1]):null;
   postMessage({type:'societyDetail',data});
+ }else if(m.type==='inspectSpecies'){
+  postMessage({type:'speciesDetail',data:E11.inspectSpecies(m.id,{agents})});
  }else if(m.type==='inspectCitizen'){
   const a=agents[(+m.id||1)-1];
   postMessage({type:'citizenDetail',person:a?{
