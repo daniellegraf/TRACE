@@ -8,7 +8,7 @@ const canvas=$('worldCanvas'),stage=$('stage'),ctx=canvas.getContext('2d',{alpha
 const W=180,H=112,clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),fmt=n=>Math.round(Number(n)||0).toLocaleString('sv-SE');
 const palette={dwelling:'#d6bb93',farm:'#90a66b',workshop:'#c6a37a',academy:'#b7d2be',power:'#caaf87',observatory:'#afc8c0',exchange:'#e3c18d',archive:'#a3c0ae',clinic:'#b8d1b3',council:'#c9b39a',transport:'#b9ab91',factory:'#c9a58c',shipyard:'#c4b197',commons:'#9cba86',communication:'#bac1ab'};
 const colors=['#325b53','#577c5c','#9c9b69','#746e52','#8a987e','#688f94'];
-let worker=null,frame=null,geography=null,terrainCanvas=null,paused=false,fast=false,seed=119073,active=false;
+let worker=null,frame=null,geography=null,terrainCanvas=null,terrainLOD=null,paused=false,fast=false,seed=119073,active=false;
 let selectedCity=null,selectedAgent=null,followAgentId=0,detail=null,worldZoom=1;
 let activePane='overview';
 let view={x:90,y:56,zoom:1},target={x:90,y:56,zoom:1};
@@ -194,6 +194,12 @@ function generateTerrain(){
   }
  }
  out.restore();terrainCanvas=off;
+ // Overview is upgraded asynchronously from exactly the same worker-sent
+ // ecological fields, while close zooms request independent fine-scale tiles.
+ // The preexisting V14 map stays visible during tile generation.
+ terrainLOD?.dispose();
+ terrainLOD=window.KosmosTerrainV15
+  ?window.KosmosTerrainV15.create(geography,seed):null;
 }
 function roundRect(x,y,w,h,r,fill,stroke){
  if(w<=0||h<=0)return;const rr=Math.min(r,w/2,h/2);
@@ -202,7 +208,8 @@ function roundRect(x,y,w,h,r,fill,stroke){
 }
 function drawTerrain(){
  ctx.fillStyle='#284949';ctx.fillRect(0,0,size.w,size.h);
- if(!terrainCanvas)return;
+ const atlas=terrainLOD?.getOverview()||terrainCanvas;
+ if(!atlas)return;
  const tl=coord(0,0),br=coord(W,H),bw=br.x-tl.x,bh=br.y-tl.y;
  ctx.imageSmoothingEnabled=true;
  // The actual V13 simulation uses periodic x/y coordinates. Repeating
@@ -211,7 +218,7 @@ function drawTerrain(){
  const minX=Math.max(-4,Math.floor(-tl.x/bw)),maxX=Math.min(4,Math.ceil((size.w-tl.x)/bw));
  const minY=Math.max(-4,Math.floor(-tl.y/bh)),maxY=Math.min(4,Math.ceil((size.h-tl.y)/bh));
  for(let tx=minX;tx<maxX;tx++)for(let ty=minY;ty<maxY;ty++){
-  ctx.drawImage(terrainCanvas,tl.x+tx*bw,tl.y+ty*bh,bw,bh);
+  ctx.drawImage(atlas,tl.x+tx*bw,tl.y+ty*bh,bw,bh);
  }
 }
 function inScreen(p,margin=60){return p.x>=-margin&&p.x<size.w+margin&&p.y>=-margin&&p.y<size.h+margin}
@@ -458,7 +465,9 @@ function paint(now){
  view.zoom+=(target.zoom-view.zoom)*.24;clampCamera(view);
  ctx.setTransform(size.dpr,0,0,size.dpr,0,0);
  ctx.clearRect(0,0,size.w,size.h);
- drawTerrain();drawDensity();
+ drawTerrain();
+ terrainLOD?.drawDetail(ctx,coord,unproject,size.w,size.h,view.zoom);
+ drawDensity();
  const ordered=(frame?.sites||[]).slice().sort((a,b)=>
   (a.assetCount||0)-(b.assetCount||0));
  const bw=coord(W,0).x-coord(0,0).x;
@@ -915,7 +924,7 @@ function openPanel(p){
 }
 function initWorker(supplied,restore){
  worker?.terminate();worker=new Worker('./life-worker-v9.js');
- seed=Number(supplied)>>>0||119073;sampleMap.clear();window.KosmosArtV13?.clear();window.KosmosPlanetV14?.clear();frame=null;geography=null;terrainCanvas=null;centered=false;
+ seed=Number(supplied)>>>0||119073;sampleMap.clear();window.KosmosArtV13?.clear();window.KosmosPlanetV14?.clear();terrainLOD?.dispose();terrainLOD=null;frame=null;geography=null;terrainCanvas=null;centered=false;
  selectedCity=null;selectedAgent=null;followAgentId=0;cameraOverride=false;follow=true;paused=false;
  $('seedInput').value=seed;$('seedLabel').textContent='FRÖ '+seed;
  $('inspector').classList.add('hidden');
