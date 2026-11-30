@@ -418,6 +418,10 @@ function foundCity(c,founder=null){
   level:1,structures:0,homes:0,farms:0,observatories:0,shipyards:0,library:0,
   workshops:0,power:0,roads:0,wealth:2,stored:0,land:1,style:c.architectureStyle,
   projects:[],project:0,inventions:[],messages:[],population:0,founded:step,sky:0,
+  founderId:founder?.id||null,founderSpecies:founder?.speciesId||null,
+  aquatic:(founder?.body?.aquatic||0)>.6,
+  foundingHabitat:terrain[pos(location.x,location.y)],
+  districtCounts:{},localRoads:[],jobs:0,
   assets:[],assetCounts:{},stock:{material:0,food:0}};
  c.cities.push(city.id);cities.push(city);c.resources.material-=5;
  architectureEvents++;
@@ -653,6 +657,8 @@ function siteSummary(city){
   level:city.level,structures:city.structures,library:city.library,workshops:city.workshops,
   power:city.power,wealth:city.wealth,people:c.members,
   jobs:city.jobs||0,zones:{...(city.districtCounts||{})},
+  founderId:city.founderId||null,founderSpecies:city.founderSpecies||null,
+  foundingHabitat:city.foundingHabitat??null,aquatic:!!city.aquatic,
   tech:Array.from(c.tech,x=>Math.round(x*100)/100),knowledge:c.knowledge,
   population:Math.floor(c.members/Math.max(1,c.cities.length)),bioReadiness:c.bioReadiness,
   inventory:{...(city.stock||{material:0,food:0})},
