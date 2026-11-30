@@ -629,6 +629,7 @@ function culturalFission(preferred=null,leader=null){
 }
 function liveSociety(city){
  const data=S9.view(city,societyWorld());if(!data)return null;
+ data.civic=C14.forCity(city.id);
  data.citizens=data.citizens.slice(0,22).map(person=>{
   const organism=agents[person.id-1];
   if(!organism)return person;
