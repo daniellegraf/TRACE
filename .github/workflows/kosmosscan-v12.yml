@@ -1,4 +1,4 @@
-name: KOSMOSSCAN V13 evolution and visual regression
+name: KOSMOSSCAN V14 true-world evolution and biographies
 on:
   push:
     branches:
@@ -22,3 +22,4 @@ jobs:
           node kosmosscan/tests/v13-regression.cjs
           node kosmosscan/tests/v13-ui-follow.cjs
           node kosmosscan/tests/v13-ecology-longrun.cjs
+          node kosmosscan/tests/v14-regression.cjs
