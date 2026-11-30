@@ -178,12 +178,28 @@ function eligibleParent(){
 }
 function pickMate(parent){
  if(parent.g.bio.reproduction==='clonal'||rand()>parent.g.bio.mating)return null;
- for(let j=0;j<12;j++){
-  const mate=agents[(rand()*agents.length)|0];
-  if(!mate||mate===parent||mate.age<mate.g.bio.latency||mate.energy<.24)continue;
-  if(G7.distance(parent.g.bio,mate.g.bio)<.9)return mate;
+ // Real geographic reproductive isolation: a distant creature cannot
+ // participate in mating simply because it shares a genome. Dense habitats
+ // create more encounters than sparsely colonized ones.
+ const radius=clamp(3+(parent.body.sensing||0)*2,2.4,9);
+ let chosen=null,best=-Infinity;
+ for(let j=0;j<32;j++){
+  const cx=parent.x+between(-radius,radius),cy=parent.y+between(-radius,radius);
+  let idx=occupancy[pos(cx,cy)],local=0;
+  while(idx>=0&&local++<4){
+   const mate=agents[idx];idx=nextAgent[idx];
+   if(!mate||mate===parent||mate.age<mate.g.bio.latency||mate.energy<.24)continue;
+   if(mate.g.bio.reproduction==='clonal')continue;
+   const distance=Math.hypot(mate.x-parent.x,mate.y-parent.y);
+   if(distance>radius*1.5)continue;
+   const divergence=G7.distance(parent.g.bio,mate.g.bio);
+   if(divergence>.76)continue;
+   const fit=mate.energy*.4+mate.fitness*.25-divergence*.82-
+     distance/(radius*4)+rand()*.07;
+   if(fit>best){best=fit;chosen=mate;}
+  }
  }
- return null;
+ return chosen;
 }
 function budgetBirths(dt){
  // Rate target 18 births/s (15–30 configurable); selection is reproductive,
