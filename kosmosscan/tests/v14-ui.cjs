@@ -49,7 +49,7 @@ const source={art:fs.readFileSync(path.join(root,'v13-art.js'),'utf8'),
  planet:fs.readFileSync(path.join(root,'v14-planet.js'),'utf8'),
  ui:fs.readFileSync(path.join(root,'v12-world.js'),'utf8')};
 const context=vm.createContext({
- window,document,Worker:WorkerMock,
+ window,self:window,document,Worker:WorkerMock,
  performance:{now:()=>clock},
  requestAnimationFrame:fn=>{frames.push(fn);return frames.length},
  setTimeout:()=>1,clearTimeout:()=>{},
