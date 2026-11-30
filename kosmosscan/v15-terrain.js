@@ -214,7 +214,7 @@ function create(world,seed,notify=()=>{}){
   // block scrolling or the biological worker. Synthetic UI tests have no
   // ImageData global and safely use their pre-existing terrain path.
   if(typeof Worker==='function'&&typeof ImageData!=='undefined'){
-   worker=new Worker('./v15-terrain-worker.js');
+   worker=new Worker('./v15-terrain-worker.js?rev=14-1-visual');
    worker.onerror=()=>{worker?.terminate();worker=null;pending.clear();};
    worker.onmessage=event=>{
     if(dead||event.data?.token!==workToken)return;
