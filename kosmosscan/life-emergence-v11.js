@@ -221,6 +221,21 @@ function create(random,genetics){
     founder:s.founder,kind:s.kind,count:s.size})),
    events:history.slice(-16)};
  }
+ function inspectSpecies(id,w){
+  const item=speciesByID(Number(id));if(!item)return null;
+  const sample=w.agents.filter(a=>a.speciesId===item.id).slice(0,10);
+  const historyIDs=[],seen=new Set();let current=item;
+  while(current&&historyIDs.length<25&&!seen.has(current.id)){
+   historyIDs.push(current.id);seen.add(current.id);
+   current=current.parent?speciesByID(current.parent):null;
+  }
+  return {id:item.id,parent:item.parent,founder:item.founder,created:item.created,
+   count:item.size,descendants:item.descendants,originClan:item.originClan,
+   ancestry:historyIDs.reverse(),genome:item.reference,
+   phenotype:G.phenotype(item.reference,1),
+   individuals:sample.map(a=>({id:a.id,x:a.x,y:a.y,gen:a.gen,
+    energy:a.energy,clan:a.clan,goal:a.cognition?.goal||'forage'}))};
+ }
  function inspect(a){
   return{speciesId:a.speciesId||0,species:speciesByID(a.speciesId),
    episodes:(a.episodes||[]).slice(-12),cognition:a.cognition||null,
@@ -242,7 +257,7 @@ function create(random,genetics){
  function diagnostics(){return{species:species.length,roads:roads.length,
   inTransit:shipments.filter(s=>s.status==='transit').length,delivered,
   materialsMoved:totalCargo,cognitiveDecisions:decisions};}
- return{register,agentTick,dispatch,complete,cityNear,inspect,snapshot,restore,view,diagnostics};
+ return{register,agentTick,dispatch,complete,cityNear,inspect,inspectSpecies,snapshot,restore,view,diagnostics};
 }
 root.V11Emergence={create};
 })(typeof self!=='undefined'?self:globalThis);
