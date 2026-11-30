@@ -4,10 +4,10 @@
    generated from causal combinations. NOT a model of real biological history.
 */
 'use strict';
-importScripts('./life-genetics-v7.js','./life-technology-v7.js','./life-society-v9.js','./life-taxonomy-v12.js','./life-emergence-v11.js','./life-economy-v12.js','./life-v14.js');
+importScripts('./life-genetics-v7.js','./life-technology-v7.js','./life-society-v9.js','./life-taxonomy-v12.js','./life-emergence-v11.js','./life-economy-v12.js','./life-v14.js','./civics-v14.js');
 const G7=V7Genetics.create(rand),T7=V7Technology.create(rand),S9=V9Society.create(rand),E11=V11Emergence.create(rand,G7,V12Taxonomy),E12=V12Economy.create(rand);
 const V7_VERSION='14.0.0';
-let L14=V14Lives.create(1);
+let L14=V14Lives.create(1),C14=V14Civics.create();
 let v11Context=null;
 let rateFactor=1,biologyFactor=1,mutationEnabled=true,learningEnabled=true,cultureEnabled=true;
 let biologicalCycles=0,sexualBirths=0,clonalBirths=0,lineageBranches=0,bodyComplexity=1;
@@ -131,7 +131,7 @@ function organism(parent=null,clan=null,mate=null){
 }
 function setup(newSeed){
  rng=(newSeed||123456789)|0;seed=newSeed>>>0;id=0;step=0;clock=0;
- L14=V14Lives.create(seed);
+ L14=V14Lives.create(seed);C14=V14Civics.create();
  messages=[];inventions=[];milestones=[];flights=[];clans=[];cities=[];agents=[];socialSpeed=1;extraPlanetary=0;
  sexualBirths=0;clonalBirths=0;lineageBranches=0;bodyComplexity=1;maxGeneticParts=0;
  rewardImprovement=0;learningTrials=0;lastBenchmark=null;signalsShared=0;signalSuccess=0;
@@ -642,7 +642,7 @@ function liveSociety(city){
 }
 function societyWorld(){
  return{agents,clans,cities,step,seed,nutrition,water,terrain,
-  pos,foundCity,invent,addEvent,emergence:E11,life:L14,
+  pos,foundCity,invent,addEvent,emergence:E11,life:L14,civics:C14,
   fission:(c,leader)=>culturalFission(c,leader),
   buildings:()=>{buildings++;architectureEvents++;}};
 }
@@ -675,7 +675,7 @@ function metrics(){
  reproductionTarget:18*rateFactor,sexualBirths,clonalBirths,lineageBranches,
  geneticParts:maxGeneticParts,bodyComplexity,environmentChanges,signalsShared,signalSuccess,failedPrototypes,
  emergence:E11.diagnostics(),economy:E12.view({agents,cities}),
- personalHistories:L14.diagnostics(),
+ personalHistories:L14.diagnostics(),civilizations:C14.overview(),
  biologyFactor,rateFactor,cultureEnabled,learningEnabled,mutationEnabled,
  benchmark:benchmarks,biologicalCycles};
 }
@@ -692,6 +692,7 @@ function siteSummary(city){
   tech:Array.from(c.tech,x=>Math.round(x*100)/100),knowledge:c.knowledge,
   population:Math.floor(c.members/Math.max(1,c.cities.length)),bioReadiness:c.bioReadiness,
   inventory:{...(city.stock||{material:0,food:0})},
+  institutionCount:city.organizations?.length||0,
   market:{...(city.economy||{})},
   discoveries:c.inventions.length,language:c.languageAge,grammar:c.grammar,flights:c.launches};
 }
@@ -702,7 +703,7 @@ function details(id){
   messages:messages.filter(m=>m.clan===city.clan).slice(0,16),
   resources:{...c.resources},languageWords:c.language.slice(0,15),
   history:milestones.filter(m=>m.clan===c.id).slice(0,12),
- society:liveSociety(city)};
+ organizations:C14.forCity(city.id),society:liveSociety(city)};
 }
 function render(){
  // Every organism remains simulated. Sampling must be stable and must
@@ -841,7 +842,7 @@ function render(){
   spotlight:liveSociety(selectedSociety?cities[selectedSociety-1]:
    (cities.length?cities.reduce((best,c)=>((c.assets?.length||0)>(best.assets?.length||0)?c:best)):null)),
   messages:messages.slice(0,35),discoveries:inventions.slice(-28).reverse(),specimens,
-  lifeHistory:L14.diagnostics().recent,
+  civic:C14.overview(),lifeHistory:L14.diagnostics().recent,
   events:milestones.slice(0,14),clans:clans.map(c=>({id:c.id,name:c.name,hue:c.hue,
    people:c.members,knowledge:bits(c.knowledge),inventions:c.inventions.length,
    cities:c.cities.length,languageAge:c.languageAge,parentCulture:c.parentCulture}))},
@@ -862,7 +863,7 @@ function saveSnapshot(){
  camera,birthMarks,culturesFounded,architectureEvents,bodyEvents,
  trophicInteractions,predationInteractions,mutualisticInteractions,viabilitySelections,
  societyState:S9.snapshot(),emergenceState:E11.snapshot(),economyState:E12.snapshot(),
-  lifeState:L14.snapshot(),selectedSociety
+  lifeState:L14.snapshot(),civicState:C14.snapshot(),selectedSociety
  };
 }
 function restoreSnapshot(s){
@@ -918,6 +919,7 @@ function restoreSnapshot(s){
  }
  E11.restore(s.emergenceState,{agents,step});E12.restore(s.economyState);
  L14=V14Lives.create(seed);L14.restore(s.lifeState);
+ C14=V14Civics.create();C14.restore(s.civicState,cities);
  v11Context={W,H,pos,nutrition,clans,cities,agents,step,
   cityNear:a=>E11.cityNear(a,v11Context)};
 }
