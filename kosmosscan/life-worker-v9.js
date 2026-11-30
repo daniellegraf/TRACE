@@ -4,7 +4,7 @@
    generated from causal combinations. NOT a model of real biological history.
 */
 'use strict';
-importScripts('./life-genetics-v7.js','./life-technology-v7.js','./life-society-v9.js','./life-emergence-v11.js','./life-economy-v12.js');
+importScripts('./life-genetics-v7.js','./life-technology-v7.js','./life-society-v9.js','./life-taxonomy-v12.js','./life-emergence-v11.js','./life-economy-v12.js');
 const G7=V7Genetics.create(rand),T7=V7Technology.create(rand),S9=V9Society.create(rand),E11=V11Emergence.create(rand,G7),E12=V12Economy.create(rand);
 const V7_VERSION='12.0.0';
 let v11Context=null;
