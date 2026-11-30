@@ -533,6 +533,10 @@ function renderCityDetails(city,full){
   for(const org of full.civic.institutions||[])
    place.append(detailValue(org.type+' · #'+org.id,
     org.memberIds.length+' medlemmar · '+org.workCount+' arbetsmoment · '+(org.facilities?.length||1)+' byggnader'));
+  for(const record of (full.civic.cases||[]).slice(-9))
+   place.append(detailValue('Ärende #'+record.id,
+    record.status+' · projekt #'+record.projectId+
+    (record.mediator?' · medlare #'+record.mediator:'')));
   for(const edge of (full.civic.partnerships||[]).slice(-12))
    place.append(detailValue('Samarbete med stad #'+(edge.from===city.id?edge.to:edge.from),
     edge.trades+' genomförda leveranser'));
@@ -827,8 +831,11 @@ function updatePanel(){
  $('civicWork').textContent=fmt(civic.institutionalActions||0);
  $('civicLinks').textContent=fmt(civic.partnerships||0);
  $('civicTrades').textContent=fmt(civic.completedTrades||0);
+ $('civicCases').textContent=fmt(civic.reportedDisputes||0);
+ $('civicResolutions').textContent=fmt(civic.resolvedDisputes||0);
  const civicList=$('civicList');civicList.replaceChildren();
  const partnerships=$('partnershipList');partnerships.replaceChildren();
+ const caseList=$('civicCasesList');caseList.replaceChildren();
  if(activePane==='civilizations'){
   const byCity=new Map((frame.sites||[]).map(s=>[s.id,s]));
   for(const org of (civic.institutions||[]).slice().reverse()){
@@ -843,6 +850,15 @@ function updatePanel(){
    const select=document.createElement('button');select.textContent='UTFORSKA ↗';
    select.onclick=()=>place&&openCity(place);
    item.append(kind,title,description,select);civicList.append(item);
+  }
+  for(const record of (civic.recentCases||[]).slice().reverse()){
+   const entry=document.createElement('div');entry.className='feed-entry';
+   const label=document.createElement('time');label.textContent='ÄRENDE #'+record.id+
+    ' · STEG '+fmt(record.opened)+' · '+record.status.toUpperCase();
+   const desc=document.createElement('p');desc.textContent='Stad #'+record.cityId+
+    ' · byggprojekt #'+record.projectId+' · '+record.reason+
+    (record.mediator?' · medlare #'+record.mediator:' · väntar på medling');
+   entry.append(label,desc);caseList.append(entry);
   }
   for(const link of (civic.links||[]).slice().reverse()){
    const a=byCity.get(link.from),b=byCity.get(link.to);
