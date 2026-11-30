@@ -4,9 +4,10 @@
    generated from causal combinations. NOT a model of real biological history.
 */
 'use strict';
-importScripts('./life-genetics-v7.js','./life-technology-v7.js','./life-society-v9.js');
-const G7=V7Genetics.create(rand),T7=V7Technology.create(rand),S9=V9Society.create(rand);
-const V7_VERSION='9.0.0';
+importScripts('./life-genetics-v7.js','./life-technology-v7.js','./life-society-v9.js','./life-emergence-v11.js');
+const G7=V7Genetics.create(rand),T7=V7Technology.create(rand),S9=V9Society.create(rand),E11=V11Emergence.create(rand,G7);
+const V7_VERSION='11.0.0';
+let v11Context=null;
 let rateFactor=1,biologyFactor=1,mutationEnabled=true,learningEnabled=true,cultureEnabled=true;
 let biologicalCycles=0,sexualBirths=0,clonalBirths=0,lineageBranches=0,bodyComplexity=1;
 let maxGeneticParts=0,rewardImprovement=0,learningTrials=0,lastBenchmark=null,signalsShared=0,signalSuccess=0;
@@ -115,6 +116,7 @@ function organism(parent=null,clan=null,mate=null){
   known:parent?parent.known:0,role:(rand()*5)|0,
   attachments:0,production:0,language:0,intent:0,spoken:0};
  agents.push(a);c.members++;maxGen=Math.max(maxGen,a.gen);
+ E11.register(a,parent,step);
  if(parent){
   if(dev.geneticComplexity>(parent.g.bio?.development.length||0))bodyEvents++;
   birthMarks.push({x:a.x,y:a.y,at:clock,id:a.id});
@@ -130,7 +132,7 @@ function setup(newSeed){
  ancestry=[];saves=0;environmentChanges=0;benchmarks={trained:0,control:0,improvement:0};biologicalCycles=0;dynamicCycle=0;
  failedPrototypes=0;failedExperiments=[];
  camera={x:140,y:65,zoom:4};birthMarks=[];culturesFounded=0;architectureEvents=0;bodyEvents=0;
- selectedSociety=0;S9.reset();
+ selectedSociety=0;S9.reset();E11.restore(null,{agents:[],step:0});
  nextAgent=new Int32Array(512);occupancy.fill(-1);nutrition.fill(0);signal.fill(0);
  teaching=0;skillsFound=0;transmissions=0;sentences=0;innovations=0;buildings=0;roadCount=0;
  maxCells=1;maxBrain=3;maxGen=0;individualUpdates=0;updatesPerSecond=0;updateWindow=0;
@@ -146,6 +148,8 @@ function setup(newSeed){
    water[i]=clamp(.5+field*.7+.2*Math.cos(x*.11),0,1);
    sunlight[i]=clamp(.5+.5*Math.cos(y/H*Math.PI*2),.08,1);
  }
+ v11Context={W,H,pos,nutrition,clans,cities,agents,step:0,
+  cityNear:a=>E11.cityNear(a,v11Context)};
  for(let i=0;i<11;i++)clans.push(createClan(i));
  for(let i=0;i<125;i++)organism(null,clans[i%11]);
  addEvent('start','125 unika organismer skapades i elva geografiska grupper.');
@@ -227,6 +231,7 @@ function cycleStart(){
 function individualTick(a){
  const j=pos(a.x,a.y),food=nutrition[j],n=near(a);
  const thought=shapeThought(a,n,food);
+ if(v11Context){v11Context.step=step;E11.agentTick(a,v11Context);}
  const envTemp=temperature[j],envWater=water[j];
  const niche=clamp(1-Math.abs(envTemp-(.3+a.g.bio.regulators[0]*.45))*.65+
     (envWater-.5)*a.body.forage*.12,.2,1.3);
@@ -565,13 +570,14 @@ function liveSociety(city){
   const morph=G7.phenotype(organism.g.bio,organism.maturity);
   return{...person,anatomy:morph.nodes.slice(0,24),color:morph.color,
     x:organism.x,y:organism.y,eyes:morph.eyes,segments:morph.segments,
-    memory:person.memory.slice(0,5)};
+    memory:person.memory.slice(0,5),speciesId:organism.speciesId,
+   episodes:(organism.episodes||[]).slice(-4)};
  });
  return data;
 }
 function societyWorld(){
  return{agents,clans,cities,step,seed,nutrition,water,terrain,
-  pos,foundCity,invent,addEvent,
+  pos,foundCity,invent,addEvent,emergence:E11,
   fission:(c,leader)=>culturalFission(c,leader),
   buildings:()=>{buildings++;architectureEvents++;}};
 }
@@ -580,6 +586,7 @@ function societalAction(){
  // complete buildings and culture/technology projects.
  const w=societyWorld();
  S9.step(w,Math.min(55,26+Math.floor(Math.sqrt(agents.length)/8)));
+ E11.dispatch({...w,W,H});
  // Experimental interstellar construction still requires independently
  // developed components, energy, navigation and a functioning shipyard.
  for(const c of clans){
@@ -597,6 +604,7 @@ function metrics(){
  biologicalCultureReadiness:clans.reduce((sum,c)=>sum+clamp(c.bioReadiness/14,0,1),0)/clans.length,
  reproductionTarget:18*rateFactor,sexualBirths,clonalBirths,lineageBranches,
  geneticParts:maxGeneticParts,bodyComplexity,environmentChanges,signalsShared,signalSuccess,failedPrototypes,
+ emergence:E11.diagnostics(),
  biologyFactor,rateFactor,cultureEnabled,learningEnabled,mutationEnabled,
  benchmark:benchmarks,biologicalCycles};
 }
@@ -608,6 +616,7 @@ function siteSummary(city){
   level:city.level,structures:city.structures,library:city.library,workshops:city.workshops,
   power:city.power,wealth:city.wealth,people:c.members,tech:Array.from(c.tech,x=>Math.round(x*100)/100),knowledge:c.knowledge,
   population:Math.floor(c.members/Math.max(1,c.cities.length)),bioReadiness:c.bioReadiness,
+  inventory:{...(city.stock||{material:0,food:0})},
   discoveries:c.inventions.length,language:c.languageAge,grammar:c.grammar,flights:c.launches};
 }
 function details(id){
@@ -696,19 +705,8 @@ function render(){
   visibleCities=[...landmarks.values()];
  }
  const summaries=visibleCities.map(siteSummary);
- const paths=[];
- // Bounded visual road derivation. Social geography is never capped.
- for(let i=0;i<summaries.length&&i<350;i++){
-  let linked=0;
-  for(let j=i+1;j<summaries.length&&j<350;j++){
-   const a=summaries[i],b=summaries[j];
-   const dx=a.x-b.x,dy=a.y-b.y;
-   if(dx*dx+dy*dy<270&&a.level+b.level>=4){
-    paths.push([a.id,b.id]);linked++;
-    if(linked>=3)break;
-   }
-  }
- }
+ const v11=E11.view({agents});
+ const paths=v11.roads.filter(r=>r.from&&r.to).map(r=>[r.from,r.to]);
  const craft=flights.slice(-24).map(f=>({x:f.x,y:f.y,id:f.id,
   name:f.name,progress:f.progress,clan:f.clan}));
  const newest=agents.at(-1),chain=[];
@@ -731,7 +729,7 @@ function render(){
  birthMarks=birthMarks.filter(b=>clock-b.at<4200);
  postMessage({type:'frame',metrics:{...metrics(),inView,displayed:creatures.length,
    births:sexualBirths+clonalBirths},camera:{...camera},
-  creatures,births:birthMarks.slice(-25),density,densitySize:[densityX,densityY],sample,sites:summaries,districts,paths,craft,
+  creatures,births:birthMarks.slice(-25),density,densitySize:[densityX,densityY],sample,sites:summaries,districts,paths,craft,v11,
   spotlight:liveSociety(selectedSociety?cities[selectedSociety-1]:
    (cities.length?cities.reduce((best,c)=>((c.assets?.length||0)>(best.assets?.length||0)?c:best)):null)),
   messages:messages.slice(0,35),discoveries:inventions.slice(-28).reverse(),specimens,
@@ -753,11 +751,11 @@ function saveSnapshot(){
   rewardImprovement,learningTrials,lastBenchmark,benchmarks,environmentChanges,
   extraPlanetary,biologicalCycles,saves,failedPrototypes,failedExperiments,
  camera,birthMarks,culturesFounded,architectureEvents,bodyEvents,
- societyState:S9.snapshot(),selectedSociety
+ societyState:S9.snapshot(),emergenceState:E11.snapshot(),selectedSociety
  };
 }
 function restoreSnapshot(s){
- if(!s||(s.version!==V7_VERSION&&s.version!=='8.0.0'&&s.version!=='7.0.0')||!Array.isArray(s.agents)||!Array.isArray(s.clans))
+ if(!s||(s.version!==V7_VERSION&&s.version!=='9.0.0'&&s.version!=='8.0.0'&&s.version!=='7.0.0')||!Array.isArray(s.agents)||!Array.isArray(s.clans))
   throw Error('Ogiltig sparfil eller fel version av livsmotorn.');
  const names=['seed','rng','id','step','clock','agents','clans','cities','messages','inventions',
   'milestones','flights','ancestry','nutrition','signal','terrain','temperature','water',
@@ -805,6 +803,9 @@ function restoreSnapshot(s){
   if(!(a.network instanceof Float32Array))a.network=new Float32Array(a.network);
   if(!(a.memory instanceof Float32Array))a.memory=new Float32Array(a.memory);
  }
+ E11.restore(s.emergenceState,{agents,step});
+ v11Context={W,H,pos,nutrition,clans,cities,agents,step,
+  cityNear:a=>E11.cityNear(a,v11Context)};
 }
 function integrity(){
  let uniq=true,hasBio=true,validLinks=true,distinctBrains=true;
@@ -899,6 +900,7 @@ onmessage=event=>{
     {id:a.id,gen:a.gen,clan:a.clan,parents:a.parents,lineage:a.lineage,
      genome:a.g.bio,body:G7.phenotype(a.g.bio,a.maturity),memory:Array.from(a.memory),
      brain:a.g.brain,fitness:a.fitness,learning:a.learning,agency:S9.citizen(a),
+     emergence:E11.inspect(a),
      lineagePath:(function(){const path=[];let current=a,safety=0;
       while(current&&safety++<128){
        path.push({id:current.id,gen:current.gen,genes:current.g.bio.development.length});
