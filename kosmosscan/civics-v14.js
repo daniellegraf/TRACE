@@ -22,8 +22,15 @@ function create(){
   community:'gemensam verksamhet',logistics:'transport'};
  function constructed(city,asset,project,founder,w){
   if(!city||!asset||!purpose[asset.kind])return null;
-  let real=organizations.find(o=>o.cityId===city.id&&o.assetId===asset.id);
-  if(real)return real;
+  let real=organizations.find(o=>o.cityId===city.id&&o.type===purpose[asset.kind]);
+  // One functional organization may operate multiple actual buildings.
+  // This prevents 400 independent "institutions" inside a town of 150 people.
+  if(real){
+   real.facilities??=[real.assetId];
+   if(!real.facilities.includes(asset.id))real.facilities.push(asset.id);
+   real.capacity+=Math.max(1,Math.floor(asset.capacity||1));
+   return real;
+  }
   const type=purpose[asset.kind],ids=[...new Set([
    founder?.id||0,...(asset.workforce||[]),project?.founder||0
   ])].filter(id=>id>0&&w.agents[id-1]).slice(0,12);
@@ -31,7 +38,7 @@ function create(){
    type,sourceKind:asset.kind,founder:project?.founder||founder?.id||null,
    founded:w.step,memberIds:ids,
    workByType:{},workCount:0,deliveries:0,knowledgeShared:0,
-   state:'operating',capacity:Math.max(1,Math.floor(asset.capacity||1))};
+   state:'operating',facilities:[asset.id],capacity:Math.max(1,Math.floor(asset.capacity||1))};
   organizations.push(org);finished++;
   city.organizations??=[];city.organizations.push(org.id);
   index.set(city.id,organizations.filter(x=>x.cityId===city.id));
@@ -109,7 +116,8 @@ function create(){
    // Bounded (stable) snapshots; no giant organization archives in each frame.
    institutions:organizations.slice(-25).map(o=>({
     id:o.id,cityId:o.cityId,type:o.type,assetId:o.assetId,founder:o.founder,
-    founded:o.founded,members:o.memberIds.length,workCount:o.workCount,
+    founded:o.founded,facilities:o.facilities?.length||1,
+    members:o.memberIds.length,workCount:o.workCount,
     capacity:o.capacity,knowledgeShared:o.knowledgeShared})),
    links:[...links.values()].slice(-45).map(l=>({...l,goods:{...l.goods},
     participants:l.participants.slice(-5)}))};
