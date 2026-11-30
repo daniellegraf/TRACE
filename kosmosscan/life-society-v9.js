@@ -198,7 +198,11 @@ function create(random){
    let separation=Infinity;
    for(const a of plots)separation=Math.min(separation,Math.hypot(x-a.x,y-a.y));
    if(!Number.isFinite(separation))separation=1;
-   let suitability=ter===0?-.52:ter===3&&zone==='residential'?-.14:.05;
+   // Real habitat and water-adaptation determine where work can be built.
+   // Aquatic founders can support submerged or floating architecture.
+   if(ter===0&&!city.aquatic)continue;
+   let suitability=ter===0?(city.aquatic?.20:-.65):
+    ter===3&&zone==='residential'?-.14:.05;
    if(zone==='agricultural')suitability+=water*.25+nutr*.39;
    if(zone==='industrial')suitability+=(ter>=2?.29:0)+(1-water)*.05;
    if(zone==='research')suitability+=ter>=2?.14:.03;
