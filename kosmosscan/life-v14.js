@@ -39,7 +39,7 @@ function create(seed=1){
   const p=ensure(a);p.birthTick=step;p.birthPlace={x:a.x,y:a.y};
   p.originClan=a.clan;p.parents=(a.parents||[]).filter(valid);
   record(a,'birth',step,'Individual '+a.id+' was born in clan '+a.clan,
-   {parentIds:p.parents,clan:a.clan,x:a.x,y:a.y,speciesId:a.speciesId},3);
+   {parentIds:p.parents,clan:a.clan,x:a.x,y:a.y,speciesId:a.speciesId},1);
   for(const old of [parent,mate]){
    if(!old)continue;
    const o=ensure(old);
@@ -111,8 +111,8 @@ function create(seed=1){
  }
  function built(a,city,asset,project,step,agents){
   if(!asset||!city)return;
-  const participants=[new Set([(a?.id||0),...(asset.workforce||[]),project?.founder||0]
-    .filter(valid))][0];
+  const participants=new Set([(a?.id||0),...(asset.workforce||[]),project?.founder||0]
+    .filter(valid));
   for(const id of participants){
    const person=agents[id-1];if(!person)continue;
    const life=ensure(person);life.built++;
