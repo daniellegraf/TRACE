@@ -4,8 +4,8 @@
    generated from causal combinations. NOT a model of real biological history.
 */
 'use strict';
-importScripts('./life-genetics-v7.js','./life-technology-v7.js','./life-society-v9.js','./life-emergence-v11.js');
-const G7=V7Genetics.create(rand),T7=V7Technology.create(rand),S9=V9Society.create(rand),E11=V11Emergence.create(rand,G7);
+importScripts('./life-genetics-v7.js','./life-technology-v7.js','./life-society-v9.js','./life-emergence-v11.js','./life-economy-v12.js');
+const G7=V7Genetics.create(rand),T7=V7Technology.create(rand),S9=V9Society.create(rand),E11=V11Emergence.create(rand,G7),E12=V12Economy.create(rand);
 const V7_VERSION='12.0.0';
 let v11Context=null;
 let rateFactor=1,biologyFactor=1,mutationEnabled=true,learningEnabled=true,cultureEnabled=true;
@@ -132,7 +132,7 @@ function setup(newSeed){
  ancestry=[];saves=0;environmentChanges=0;benchmarks={trained:0,control:0,improvement:0};biologicalCycles=0;dynamicCycle=0;
  failedPrototypes=0;failedExperiments=[];
  camera={x:140,y:65,zoom:4};birthMarks=[];culturesFounded=0;architectureEvents=0;bodyEvents=0;
- selectedSociety=0;S9.reset();E11.restore(null,{agents:[],step:0});
+ selectedSociety=0;S9.reset();E11.restore(null,{agents:[],step:0});E12.restore(null);
  nextAgent=new Int32Array(512);occupancy.fill(-1);nutrition.fill(0);signal.fill(0);
  teaching=0;skillsFound=0;transmissions=0;sentences=0;innovations=0;buildings=0;roadCount=0;
  maxCells=1;maxBrain=3;maxGen=0;individualUpdates=0;updatesPerSecond=0;updateWindow=0;
@@ -231,7 +231,7 @@ function cycleStart(){
 function individualTick(a){
  const j=pos(a.x,a.y),food=nutrition[j],n=near(a);
  const thought=shapeThought(a,n,food);
- if(v11Context){v11Context.step=step;E11.agentTick(a,v11Context);}
+ if(v11Context){v11Context.step=step;E11.agentTick(a,v11Context);E12.agentTick(a,v11Context);}
  const envTemp=temperature[j],envWater=water[j];
  const niche=clamp(1-Math.abs(envTemp-(.3+a.g.bio.regulators[0]*.45))*.65+
     (envWater-.5)*a.body.forage*.12,.2,1.3);
@@ -586,6 +586,7 @@ function societalAction(){
  const w=societyWorld();
  S9.step(w,Math.min(55,26+Math.floor(Math.sqrt(agents.length)/8)));
  E11.dispatch({...w,W,H});
+ E12.step(w);
  // Experimental interstellar construction still requires independently
  // developed components, energy, navigation and a functioning shipyard.
  for(const c of clans){
@@ -603,7 +604,7 @@ function metrics(){
  biologicalCultureReadiness:clans.reduce((sum,c)=>sum+clamp(c.bioReadiness/14,0,1),0)/clans.length,
  reproductionTarget:18*rateFactor,sexualBirths,clonalBirths,lineageBranches,
  geneticParts:maxGeneticParts,bodyComplexity,environmentChanges,signalsShared,signalSuccess,failedPrototypes,
- emergence:E11.diagnostics(),
+ emergence:E11.diagnostics(),economy:E12.view({agents,cities}),
  biologyFactor,rateFactor,cultureEnabled,learningEnabled,mutationEnabled,
  benchmark:benchmarks,biologicalCycles};
 }
@@ -616,6 +617,7 @@ function siteSummary(city){
   power:city.power,wealth:city.wealth,people:c.members,tech:Array.from(c.tech,x=>Math.round(x*100)/100),knowledge:c.knowledge,
   population:Math.floor(c.members/Math.max(1,c.cities.length)),bioReadiness:c.bioReadiness,
   inventory:{...(city.stock||{material:0,food:0})},
+  market:{...(city.economy||{})},
   discoveries:c.inventions.length,language:c.languageAge,grammar:c.grammar,flights:c.launches};
 }
 function details(id){
@@ -717,6 +719,7 @@ function render(){
   return summary;
  });
  const v11=E11.view({agents});
+ const v12=E12.view({agents,cities});
  const paths=v11.roads.filter(r=>r.from&&r.to).map(r=>[r.from,r.to]);
  const craft=flights.slice(-24).map(f=>({x:f.x,y:f.y,id:f.id,
   name:f.name,progress:f.progress,clan:f.clan}));
@@ -740,7 +743,7 @@ function render(){
  birthMarks=birthMarks.filter(b=>clock-b.at<4200);
  postMessage({type:'frame',metrics:{...metrics(),inView,displayed:creatures.length,
    births:sexualBirths+clonalBirths},camera:{...camera},
-  creatures,births:birthMarks.slice(-25),density,densitySize:[densityX,densityY],sample,sites:summaries,districts,paths,craft,v11,
+  creatures,births:birthMarks.slice(-25),density,densitySize:[densityX,densityY],sample,sites:summaries,districts,paths,craft,v11,v12,
   spotlight:liveSociety(selectedSociety?cities[selectedSociety-1]:
    (cities.length?cities.reduce((best,c)=>((c.assets?.length||0)>(best.assets?.length||0)?c:best)):null)),
   messages:messages.slice(0,35),discoveries:inventions.slice(-28).reverse(),specimens,
@@ -762,7 +765,7 @@ function saveSnapshot(){
   rewardImprovement,learningTrials,lastBenchmark,benchmarks,environmentChanges,
   extraPlanetary,biologicalCycles,saves,failedPrototypes,failedExperiments,
  camera,birthMarks,culturesFounded,architectureEvents,bodyEvents,
- societyState:S9.snapshot(),emergenceState:E11.snapshot(),selectedSociety
+ societyState:S9.snapshot(),emergenceState:E11.snapshot(),economyState:E12.snapshot(),selectedSociety
  };
 }
 function restoreSnapshot(s){
@@ -814,7 +817,7 @@ function restoreSnapshot(s){
   if(!(a.network instanceof Float32Array))a.network=new Float32Array(a.network);
   if(!(a.memory instanceof Float32Array))a.memory=new Float32Array(a.memory);
  }
- E11.restore(s.emergenceState,{agents,step});
+ E11.restore(s.emergenceState,{agents,step});E12.restore(s.economyState);
  v11Context={W,H,pos,nutrition,clans,cities,agents,step,
   cityNear:a=>E11.cityNear(a,v11Context)};
 }
