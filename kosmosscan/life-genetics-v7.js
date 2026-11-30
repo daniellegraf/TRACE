@@ -10,12 +10,17 @@ function create(random){
  const between=(a,b)=>a+(b-a)*R();
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  const wrap=(x,m)=>((x%m)+m)%m;
- const TYPES=['axis','branch','sensor','fin','plate','antenna','motor','storage','filter'];
+ const TYPES=['axis','branch','sensor','fin','plate','antenna','motor','storage','filter',
+ 'tentacle','joint','grip','cilium','membrane','gill','root','eye','shell','sail','nerve','mandible'];
  const addGene=(kind)=>({kind,angle:between(-1.8,1.8),len:between(.24,1.18),
   width:between(.12,.75),sym:R()<.65,repeat:1+((R()*3)|0),on:between(.2,.95),
   regulator:between(-.55,.55),pigment:between(-.5,.5),elastic:between(.05,1)});
  function founder(hue){
-  return {development:[],regulators:[between(.2,.8),between(.2,.8)],
+  // V11 founders already have multiple functional body-plan genes.
+  // Species variation begins in biology rather than a uniform dot population.
+  const genes=[addGene('axis')],count=2+Math.floor(R()*5);
+  for(let i=0;i<count;i++)genes.push(addGene(TYPES[1+Math.floor(R()*(TYPES.length-1))]));
+  return {development:genes,regulators:[between(.2,.8),between(.2,.8)],
    pigment:wrap(hue,360),saturation:between(.5,1),bilateral:R()<.5,
    reproduction:R()<.5?'clonal':'facultative',mating:between(.25,.8),
    latency:between(12,36),plasticity:between(.2,.8),brainGrowth:between(.3,.8),
@@ -40,13 +45,13 @@ function create(random){
    if(!source)continue;
    if(R()<.04&&genes.length>2)continue; // deletion
    genes.push(R()<.28?modifyGene(source):{...source});
-   if(genes.length<34&&R()<.15)genes.push(modifyGene(source)); // duplication
+   if(genes.length<52&&R()<.13)genes.push(modifyGene(source)); // duplication
   }
-  if(R()<.34&&genes.length<34)genes.push(addGene(TYPES[(R()*TYPES.length)|0]));
+  if(R()<.30&&genes.length<52)genes.push(addGene(TYPES[(R()*TYPES.length)|0]));
   if(!genes.length)genes.push(addGene('axis'));
   if(!genes.some(g=>g.kind==='axis'))genes.unshift(addGene('axis'));
   const regs=x.regulators.map((p,i)=>clamp((R()<.5?p:y.regulators[i]??p)+(R()<.19?between(-.18,.18):0),0,1.5));
-  return {development:genes.slice(0,36),regulators:regs,
+  return {development:genes.slice(0,54),regulators:regs,
    pigment:wrap((R()<.5?x.pigment:y.pigment)+(R()<.22?between(-24,24):0),360),
    saturation:clamp((x.saturation+y.saturation)/2+between(-.11,.11),.25,1),
    bilateral:R()<.03?!x.bilateral:x.bilateral,
@@ -65,6 +70,7 @@ function create(random){
   const nodes=[{x:0,y:0,r:.38,type:'core',hue:g.pigment,parent:-1}];
   let tips=[{x:0,y:0,dir:0,parent:0}];
   let sensing=.25,motor=.35,armor=0,storage=.12,communication=.1,cost=.12,forage=.2;
+  let manipulation=0,aquatic=0,anchoring=0,gliding=0,processing=0;
   let eyeCount=0,appendages=0;
   for(let i=0;i<genes.length;i++){
    const gene=genes[i];
@@ -84,20 +90,31 @@ function create(random){
     if((gene.kind==='axis'||gene.kind==='branch'||gene.kind==='fin')&&tips.length<30)tips.push({x:xx,y:yy,dir:direction,parent:idx});
     const weight=.04+(gene.len||0)*.07;
     cost+=weight;
-    if(gene.kind==='sensor'||gene.kind==='antenna'){sensing+=.24*distance;eyeCount++;}
-    if(gene.kind==='fin'||gene.kind==='motor'){motor+=.19*distance;appendages++;}
-    if(gene.kind==='plate')armor+=.24*distance;
+    if(gene.kind==='sensor'||gene.kind==='antenna'||gene.kind==='eye'||gene.kind==='nerve'){
+      sensing+=(gene.kind==='eye'?.38:.24)*distance;eyeCount++;}
+    if(['fin','motor','tentacle','joint','cilium','sail'].includes(gene.kind)){
+      motor+=.19*distance;appendages++;}
+    if(['tentacle','grip','mandible','joint'].includes(gene.kind))manipulation+=.22*distance;
+    if(['fin','gill','membrane','cilium'].includes(gene.kind))aquatic+=.24*distance;
+    if(['root','branch'].includes(gene.kind))anchoring+=.21*distance;
+    if(['sail','membrane'].includes(gene.kind))gliding+=.22*distance;
+    if(['mandible','filter','grip'].includes(gene.kind))processing+=.14*distance;
+    if(gene.kind==='plate'||gene.kind==='shell')armor+=.24*distance;
     if(gene.kind==='storage')storage+=.21*distance;
-    if(gene.kind==='filter')forage+=.20*distance;
-    if(gene.kind==='antenna')communication+=.18*distance;
+    if(gene.kind==='filter'||gene.kind==='root'||gene.kind==='gill')forage+=.20*distance;
+    if(gene.kind==='antenna'||gene.kind==='nerve')communication+=.18*distance;
    }
   }
   const symmetry=!!g.bilateral,segments=nodes.length;
   const functions={sensing:clamp(sensing,.1,4),motor:clamp(motor,.08,4),
     armor:clamp(armor,0,4),storage:clamp(storage,.1,3),forage:clamp(forage,.1,3),
-    communication:clamp(communication,0,3),cost:clamp(cost,.08,6)};
+    communication:clamp(communication,0,3),manipulation:clamp(manipulation,0,4),
+    aquatic:clamp(aquatic,0,4),anchoring:clamp(anchoring,0,4),
+    gliding:clamp(gliding,0,4),processing:clamp(processing,0,4),
+    cost:clamp(cost,.08,6)};
   // Functional tradeoffs: larger bodies consume more, and better senses cost energy.
-  functions.cost+=segments*.011+functions.sensing*.035;
+  functions.cost+=segments*.011+functions.sensing*.035+
+   functions.manipulation*.03+functions.aquatic*.019+functions.gliding*.025;
   return{nodes,functions,segments,eyes:eyeCount,appendages,symmetry,
     color:g.pigment,score:segments+eyeCount*2+appendages*3,geneticComplexity:genes.length};
  }
