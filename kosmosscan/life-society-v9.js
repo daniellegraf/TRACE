@@ -215,14 +215,16 @@ function create(random){
   active.sort((x,y)=>(x.work/x.required)-(y.work/y.required));
   const project=R()<.35?choose(active):active[active.length-1];
   if(!project)return;
+  // A project's material must arrive physically in its local city's inventory.
+  if(!city.stock)city.stock={material:0,food:0};
   const minMaterial=Math.max(.01,(project.materialCost-(project.spent||0))/Math.max(1,project.required-project.work)*.3);
-  if(c.resources.material<minMaterial)return;
+  if(city.stock.material<minMaterial)return;
   const perk=(p.drive.creation*.8+p.drive.cooperation*.25+p.skill[project.tech]*.7);
   const invested=.21+perk*.52+Math.min(1.2,a.g.brain.length*.018);
-  const materialUse=Math.min(c.resources.material,
+  const materialUse=Math.min(city.stock.material,
     project.materialCost*(Math.min(invested,project.required-project.work)/project.required));
   const fraction=materialUse/Math.max(.01,project.materialCost);
-  c.resources.material-=materialUse;
+  city.stock.material-=materialUse;
   project.spent=(project.spent||0)+materialUse;
   project.work+=Math.min(invested,project.required*fraction);
   a.energy=Math.max(.01,(a.energy||.8)-.0003*invested);
@@ -250,6 +252,7 @@ function create(random){
     function:project.need};
    if(!city.assets)city.assets=[];
    city.assets.push(asset);
+   if(w.emergence)w.emergence.complete(asset,project,city,c,{...w,W:180,H:112},a);
    if(!city.assetCounts)city.assetCounts={};
    city.assetCounts[project.kind]=(city.assetCounts[project.kind]||0)+1;
    // Resource feedback depends on what was built, not on a random city timer.
@@ -393,7 +396,7 @@ function exploration(a,c,city,w){
   const n=w.agents.length;
   if(!n)return;
   for(let i=0;i<iterations;i++){
-   const a=w.agents[Math.floor(R()*n)];if(!a||a.age<14)continue;
+   const a=w.agents[Math.floor(R()*n)];if(!a||a.age<14||a.deliveryId)continue;
    const c=w.clans[a.clan];if(!c)continue;
    const p=agent(a);
    if(!c.socialRoster)c.socialRoster=[];
@@ -439,7 +442,8 @@ function exploration(a,c,city,w){
   if((city.shipyards||0)>0&&c.tech[15]>.3)era='Experimentell farkostkultur';
   return{id:city.id,name:city.name,level:city.level,era,clan:city.clan,
    x:city.x,y:city.y,hue:c.hue,clanName:c.name,people:c.members,
-   resources:{...c.resources},tech:Array.from(c.tech).map(v=>+v.toFixed(3)),
+   resources:{...c.resources},inventory:{...(city.stock||{material:0,food:0})},
+   tech:Array.from(c.tech).map(v=>+v.toFixed(3)),
    assets:(city.assets||[]).slice(-220),assetsTotal:(city.assets||[]).length,
    active:active.slice(0,8),recent:(city.activity||[]).slice(0,24),
    citizens:agents,homes:city.homes||0,farms:city.farms||0,
