@@ -121,7 +121,7 @@ function organism(parent=null,clan=null,mate=null){
   attachments:0,production:0,language:0,intent:0,spoken:0};
  agents.push(a);c.members++;maxGen=Math.max(maxGen,a.gen);
  E11.register(a,parent,step);
- L14.birth(a,parent,mate,step);
+ L14.birth(a,parent,mate,step,cities);
  if(parent){
   if(dev.geneticComplexity>(parent.g.bio?.development.length||0))bodyEvents++;
   birthMarks.push({x:a.x,y:a.y,at:clock,id:a.id});
@@ -447,7 +447,7 @@ function foundCity(c,founder=null){
   founderId:founder?.id||null,founderSpecies:founder?.speciesId||null,
   aquatic:(founder?.body?.aquatic||0)>.6,
   foundingHabitat:terrain[pos(location.x,location.y)],
-  districtCounts:{},localRoads:[],jobs:0,
+  districtCounts:{},localRoads:[],jobs:0,registeredPopulation:0,
   assets:[],assetCounts:{},stock:{material:0,food:0}};
  c.cities.push(city.id);cities.push(city);c.resources.material-=5;
  if(founder)L14.founded(founder,city,step);
@@ -617,7 +617,7 @@ function culturalFission(preferred=null,leader=null){
   for(const a of moved)a.clan=parent.id;
   return false;
  }
- for(const a of moved){L14.migrate(a,parent.id,index,step);
+ for(const a of moved){L14.migrate(a,parent.id,index,step,cities);
   a.x=mod(a.x+between(-1.5,1.5),W);a.y=mod(a.y+between(-1.5,1.5),H);}
  group.members=migrated;parent.members-=migrated;clans.push(group);
  parent.resources.material=Math.max(0,parent.resources.material-group.resources.material);
@@ -688,6 +688,7 @@ function siteSummary(city){
   level:city.level,structures:city.structures,library:city.library,workshops:city.workshops,
   power:city.power,wealth:city.wealth,people:c.members,
   jobs:city.jobs||0,zones:{...(city.districtCounts||{})},
+  registeredResidents:city.registeredPopulation||0,
   founderId:city.founderId||null,founderSpecies:city.founderSpecies||null,
   foundingHabitat:city.foundingHabitat??null,aquatic:!!city.aquatic,
   tech:Array.from(c.tech,x=>Math.round(x*100)/100),knowledge:c.knowledge,
