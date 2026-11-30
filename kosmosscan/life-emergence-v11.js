@@ -388,9 +388,12 @@ function create(random,genetics,taxonomy){
    if(!a.cognition)a.cognition={goal:'forage',target:null,reward:0,values:[.3,.3,.3,.3,.3],novelty:.5,plans:0,visits:0,successes:0};
   }
  }
- function diagnostics(){return{species:species.length,roads:roads.length,
-  inTransit:shipments.filter(s=>s.status==='transit').length,delivered,
-  materialsMoved:totalCargo,cognitiveDecisions:decisions};}
+ function diagnostics(){const taxonomyView=T12.view();
+  return{species:species.length,roads:roads.length,
+   taxonomy:{observed:taxonomyView.observed,subspecies:taxonomyView.subspecies,
+    maxDepth:taxonomyView.maxDepth,roots:taxonomyView.roots},
+   inTransit:shipments.filter(s=>s.status==='transit').length,delivered,
+   materialsMoved:totalCargo,cognitiveDecisions:decisions};}
  return{register,agentTick,dispatch,complete,roadEffect,cityNear,inspect,inspectSpecies,
   inspectTaxon:id=>T12.inspect(id),snapshot,restore,view,diagnostics};
 }
