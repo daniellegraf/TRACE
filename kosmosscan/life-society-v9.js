@@ -220,7 +220,9 @@ function create(random){
   const minMaterial=Math.max(.01,(project.materialCost-(project.spent||0))/Math.max(1,project.required-project.work)*.3);
   if(city.stock.material<minMaterial)return;
   const perk=(p.drive.creation*.8+p.drive.cooperation*.25+p.skill[project.tech]*.7);
-  const invested=.21+perk*.52+Math.min(1.2,a.g.brain.length*.018);
+  // Real morphology changes what citizens can manipulate and build.
+  const invested=.21+perk*.52+Math.min(1.2,a.g.brain.length*.018)+
+    Math.min(.75,(a.body?.manipulation||0)*.28);
   const materialUse=Math.min(city.stock.material,
     project.materialCost*(Math.min(invested,project.required-project.work)/project.required));
   const fraction=materialUse/Math.max(.01,project.materialCost);
@@ -306,7 +308,8 @@ function create(random){
  function harvesting(a,c,city,w){
   const p=agent(a),j=w.pos(a.x,a.y);
   const fertility=w.nutrition[j],moisture=w.water[j],stone=w.terrain[j]>=2;
-  const efficiency=.35+p.drive.exploration*.7+p.skill[8]*.32;
+  const efficiency=.35+p.drive.exploration*.7+p.skill[8]*.32+
+   (a.body?.processing||0)*.17+(a.body?.manipulation||0)*.12;
   const factories=Math.min(1.6,(city?.factories||0)*.06+(city?.workshops||0)*.018);
   const farms=Math.min(1.8,(city?.farms||0)*.037+(city?.gardens||0)*.021);
   const collected=(stone?.57:.31)*efficiency*(.8+moisture*.35)*(1+factories);
