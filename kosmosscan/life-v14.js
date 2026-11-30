@@ -211,7 +211,7 @@ function create(seed=1){
  }
  function diagnostics(){return{events:nextEvent,relationships,completedConstructions,
   completedTrades,recordedMigrations,recent:records.slice(-12).reverse()};}
- return{ensure,birth,work,relate,built,traded,founded,invented,migrate,
+ return{ensure,record,birth,work,relate,built,traded,founded,invented,migrate,
   inspect,randomLife,snapshot,restore,diagnostics};
 }
 root.V14Lives={create};
