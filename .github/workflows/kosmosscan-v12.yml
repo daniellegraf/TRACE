@@ -24,3 +24,4 @@ jobs:
           node kosmosscan/tests/v13-ecology-longrun.cjs
           node kosmosscan/tests/v14-regression.cjs
           node kosmosscan/tests/v14-ui.cjs
+          node kosmosscan/tests/v15-terrain.cjs
