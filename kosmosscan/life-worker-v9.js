@@ -718,7 +718,8 @@ function render(){
   const nearby=Math.abs(c.x-camera.x)<vw*.65+16&&Math.abs(c.y-camera.y)<vh*.65+12;
   const limit=camera.zoom<1.6?48:camera.zoom<3?90:nearby?220:12;
   summary.assets=(c.assets||[]).slice(-limit).map(a=>({
-   id:a.id,kind:a.kind,x:a.x,y:a.y,modules:a.modules?.length||0,capacity:a.capacity||1,
+   id:a.id,kind:a.kind,x:a.x,y:a.y,modules:a.modules?.map(m=>[m.kind,m.variant,m.scale,m.angle])||[],
+   architecture:a.architecture||null,capacity:a.capacity||1,
    author:a.author||null,title:a.title||''
   }));
   summary.works=(c.projects||[]).filter(p=>p.status==='active').slice(-14).map(p=>({
