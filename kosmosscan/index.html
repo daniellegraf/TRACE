@@ -23,13 +23,13 @@
   <p id="areaSubtitle">Observera hur biologin formar samhällena</p>
  </div>
  <div class="map-toolbar">
-  <button id="zoomIn" title="Zooma in">+</button>
-  <button id="zoomOut" title="Zooma ut">−</button>
-  <button id="centerBtn" class="wide" title="Centrera på faktisk bebyggelse">◎ CENTRERA</button>
-  <button id="followBtn" title="Följ största stad">⌖ FÖLJ</button>
-  <button id="layersBtn" title="Välj världslager">▥ LAGER</button>
-  <button id="surpriseBtn" class="wide life-discovery" title="Uniformt slumpmässig verklig organism">✦ RANDOM LIFE</button>
-  <button id="notableBtn" class="wide" title="Utforska faktiska ovanliga individuella liv">✧ INTERESTING LIFE</button>
+  <button id="zoomIn" title="Zooma in" aria-label="Zooma in">+</button>
+  <button id="zoomOut" title="Zooma ut" aria-label="Zooma ut">−</button>
+  <button id="centerBtn" class="wide" title="Centrera på faktisk bebyggelse" aria-label="Centrera">◎ <span class="tool-verbose">CENTRERA</span></button>
+  <button id="followBtn" title="Följ största stad" aria-label="Följ största stad">⌖ <span class="tool-verbose">FÖLJ</span></button>
+  <button id="layersBtn" title="Välj världslager" aria-label="Välj världslager">▥ <span class="tool-verbose">LAGER</span></button>
+  <button id="surpriseBtn" class="wide life-discovery" title="Upptäck en slumpmässig verklig organism" aria-label="Slumpmässig individ">✦ <span class="tool-verbose">RANDOM LIFE</span></button>
+  <button id="notableBtn" class="wide" title="Utforska faktiska ovanliga individuella liv" aria-label="Intressant individ">✧ <span class="tool-verbose">INTERESTING LIFE</span></button>
  </div>
  <div id="layersPanel" class="layers-panel hidden">
   <b>KARTLAGER</b>
@@ -39,7 +39,7 @@
   <label><input type="checkbox" id="layerTraffic" checked> Transporter</label>
   <label><input type="checkbox" id="layerLabels" checked> Ortnamn</label>
  </div>
- <div class="world-hint">DRA FÖR ATT UTFORSKA <span>·</span> SCROLLA FÖR ATT ZOOMA <span>·</span> VÄLJ EN STAD FÖR DETALJER</div>
+ <div class="world-hint">DRA FÖR ATT UTFORSKA <span>·</span> <span class="desktop-hint">SCROLLA FÖR ATT ZOOMA</span><span class="mobile-hint">NYP FÖR ATT ZOOMA</span> <span>·</span> TRYCK FÖR ATT UTFORSKA</div>
  <div class="world-legend"><span><i class="legend-road"></i> Väg</span><span><i class="legend-urban"></i> Bebyggelse</span><span><i class="legend-freight"></i> Verklig transport</span></div>
 </section>
 <nav class="viewbar" aria-label="Världens innehåll">
@@ -119,6 +119,7 @@
 <div id="toast" class="toast hidden"></div>
 </div>
 <script src="./v13-art.js" defer></script>
+<script src="./v15-terrain.js" defer></script>
 <script src="./v14-planet.js" defer></script>
 <script src="./v12-world.js" defer></script>
 </body></html>
