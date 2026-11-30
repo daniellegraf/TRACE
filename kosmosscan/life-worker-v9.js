@@ -333,7 +333,8 @@ function individualTick(a){
  a.memory[1]=a.memory[1]*.9+thought*.1;
  if(cultureEnabled&&n&&n.clan===a.clan){
   const c=clans[a.clan];
-  if(rand()<.05*a.g.empathy){a.attachments++;c.social=clamp(c.social+.0002,0,1);}
+  if(rand()<.05*a.g.empathy){a.attachments++;c.social=clamp(c.social+.0002,0,1);
+   if(rand()<.20)L14.relate(a,n,step,'neighbor-cooperation');}
   if(rand()<.02*a.g.speech&&c.knowledge&&((c.knowledge&~a.known)!==0)){
    const dif=c.knowledge&~a.known;a.known|=(dif&-dif);teaching++;a.language++;a.xp+=.02;
   }
@@ -1015,7 +1016,7 @@ onmessage=event=>{
  }else if(m.type==='randomLife'){
   const a=L14.randomLife(agents,m.mode==='interesting');
   postMessage({type:'randomLife',mode:m.mode==='interesting'?'interesting':'random',
-   id:a?.id||null,population:agents.length});
+   id:a?.id||null,x:a?.x??null,y:a?.y??null,population:agents.length});
  }else if(m.type==='inspectCitizen'){
   const a=agents[(+m.id||1)-1];
   postMessage({type:'citizenDetail',person:a?{
