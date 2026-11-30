@@ -82,11 +82,12 @@ function create(random){
   }
   return event;
  }
- function link(a,b){
+ function link(a,b,w){
   const p=agent(a),q=agent(b);
   const grow=(x,id)=>{x.social.set(id,Math.min(1,(x.social.get(id)||0)+.04));
    if(x.social.size>8)x.social.delete(x.social.keys().next().value)};
   grow(p,b.id);grow(q,a.id);cooperations++;
+  w?.life?.relate(a,b,w.step,'teaching');
  }
  function countryBrain(c){
   let mean=0;for(const id of c.cities)mean+=0;return mean;
@@ -321,6 +322,7 @@ function create(random){
    // A documented construction establishes physical work opportunities.
    city.jobs=(city.jobs||0)+Math.max(1,Math.floor(asset.capacity||1));
    if(w.emergence)w.emergence.complete(asset,project,city,c,{...w,W:180,H:112},a);
+   w.life?.built(a,city,asset,project,w.step,w.agents);
    if(!city.assetCounts)city.assetCounts={};
    city.assetCounts[project.kind]=(city.assetCounts[project.kind]||0)+1;
    // Resource feedback depends on what was built, not on a random city timer.
@@ -365,7 +367,7 @@ function create(random){
   const source=p.skill[skillIdx],target=q.skill[skillIdx];
   if(source<=target+.03)return;
   const diff=source-target;
-  q.skill[skillIdx]+=diff*.2*(1+Math.min(1,(city.archives||0)*.035));q.teaching++;p.teaching++;link(a,other);
+  q.skill[skillIdx]+=diff*.2*(1+Math.min(1,(city.archives||0)*.035));q.teaching++;p.teaching++;link(a,other,w);
   if(R()<.25){
    log(w,'teaching',a,city,p.name+' lärde '+q.name+' om '+DOMAINS[skillIdx].toLowerCase()+'.',
     {teacher:a.id,learner:other.id,domain:skillIdx});
@@ -485,6 +487,7 @@ function exploration(a,c,city,w){
    const most=Object.entries(p.actionsPerformed).sort((a,b)=>b[1]-a[1])[0];
    if(most&&most[1]>=6)p.profession=WORKS[most[0]]||p.profession;
    p.workplace=city?.id||null;
+   w.life?.work(a,action,p,city,w.step);
    switch(action){
     case 'study':study(a,c,city,w);break;
     case 'explore':exploration(a,c,city,w);break;
