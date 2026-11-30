@@ -234,6 +234,25 @@ function create(random,genetics,taxonomy){
    text:'Terränganpassad transportförbindelse byggdes från '+city.name+' ('+Math.round(length)+' km modellavstånd)'});
   return road;
  }
+ function buildLocalStreets(city,project,actor,w){
+   if(!city.localRoads)city.localRoads=[];
+   const assets=(city.assets||[]).filter(a=>a.x!==undefined&&a.y!==undefined);
+   const transport=assets.filter(a=>a.kind==='transport').at(-1);
+   if(!transport)return;
+   const built=new Set(city.localRoads.map(r=>r.toAsset));
+   const candidates=assets.filter(a=>a.id!==transport.id&&!built.has(a.id))
+    .sort((a,b)=>Math.hypot(b.x-transport.x,b.y-transport.y)-
+     Math.hypot(a.x-transport.x,a.y-transport.y));
+   const count=Math.min(9,candidates.length);
+   for(const site of candidates.slice(0,count)){
+    city.localRoads.push({id:++nextRoad,fromAsset:transport.id,toAsset:site.id,
+     x1:transport.x,y1:transport.y,x2:site.x,y2:site.y,
+     capacity:Math.max(1,Math.floor((actor?.body?.manipulation||.5)*3)),
+     built:w.step,workers:project.workers?.slice(0,8)||[],project:project.id,
+     kind:site.zone==='agricultural'?'field-track':
+      site.zone==='industrial'?'freight-lane':'settlement-street'});
+   }
+ }
  function complete(asset,project,city,clan,w,actor){
   const g=actor?.g?.bio,style=city.style||0;
   const modules=[];
@@ -257,7 +276,7 @@ function create(random,genetics,taxonomy){
     segmented:(g?.development?.length||0)>14,
     hue:Number(g?.pigment||0),builderSpecies:actor?.speciesId||null,
     manipulators:actor?.body?.manipulation||0};
-  if(asset.kind==='transport')roadFor(city,w);
+  if(asset.kind==='transport'){roadFor(city,w);buildLocalStreets(city,project,actor,w);}
   history.push({step:w.step,type:'construction',city:city.id,actor:project.founder,
    text:'Färdig byggnad: '+asset.title});
   if(history.length>300)history.shift();
