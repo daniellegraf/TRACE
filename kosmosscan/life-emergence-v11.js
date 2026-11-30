@@ -250,6 +250,13 @@ function create(random,genetics,taxonomy){
   }
   if(project.sourceIdea)modules.push({kind:'adaptation',variant:project.sourceIdea%7,scale:1,angle:.3});
   asset.modules=modules;asset.material='local mix';asset.capacity=1+modules.length*.22;
+  // Builder anatomy alters architecture as a heritable affordance:
+  // radial builders favor domes, aquatic builders favor membranes,
+  // segmented builders favor stacked modular construction.
+  asset.architecture={radial:!!g?.radial,aquatic:(actor?.body?.aquatic||0)>.55,
+    segmented:(g?.development?.length||0)>14,
+    hue:Number(g?.pigment||0),builderSpecies:actor?.speciesId||null,
+    manipulators:actor?.body?.manipulation||0};
   if(asset.kind==='transport')roadFor(city,w);
   history.push({step:w.step,type:'construction',city:city.id,actor:project.founder,
    text:'Färdig byggnad: '+asset.title});
