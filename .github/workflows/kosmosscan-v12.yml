@@ -18,10 +18,10 @@ jobs:
           node-version: '22'
       - name: Species, economy, transport and causality tests
         run: |
+          node kosmosscan/tests/v15-terrain.cjs
+          node kosmosscan/tests/v14-ui.cjs
+          node kosmosscan/tests/v13-ui-follow.cjs
           node kosmosscan/tests/v12-smoke.cjs
           node kosmosscan/tests/v13-regression.cjs
-          node kosmosscan/tests/v13-ui-follow.cjs
           node kosmosscan/tests/v13-ecology-longrun.cjs
           node kosmosscan/tests/v14-regression.cjs
-          node kosmosscan/tests/v14-ui.cjs
-          node kosmosscan/tests/v15-terrain.cjs
