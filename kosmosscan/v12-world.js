@@ -437,16 +437,30 @@ function renderCityDetails(city,full){
  [['Samhälle',city.clanName],['Invånare (uppskattat)',fmt(city.population)],['Stadsnivå',city.level],['Bostäder',city.homes],['Gårdar',city.farms],['Verkstäder',city.workshops],['Forskningshus',city.library],['Lokalt material',Number(city.inventory?.material||0).toFixed(1)],
  ['Lokal föda',Number(city.inventory?.food||0).toFixed(1)],
  ['Marknadsform',city.market?.regime||'gemensam'],['Lagerregel: föda',Number(city.market?.reserveFood||0).toFixed(1)],
- ['Bokfört bytesvärde',Number(city.market?.ledger||0).toFixed(2)],['Aktiva arbeten',city.jobs||0],['Byggprojekt',city.works?.length||0]].forEach(([k,v])=>place.append(detailValue(k,v)));
+ ['Bokfört bytesvärde',Number(city.market?.ledger||0).toFixed(2)],['Aktiva arbeten',city.jobs||0],['Grundare',city.founderId?'#'+city.founderId:'—'],
+ ['Grundarens art',city.founderSpecies||'—'],
+ ['Vattenanpassad stad',city.aquatic?'ja':'nej'],['Byggprojekt',city.works?.length||0]].forEach(([k,v])=>place.append(detailValue(k,v)));
  const zoning=document.createElement('h3');zoning.textContent='STADSDELAR OCH FUNKTION';place.append(zoning);
  for(const [zone,n] of Object.entries(city.zones||{}).sort((a,b)=>b[1]-a[1]))
   place.append(detailValue(zone,n+' byggda objekt'));
  const bykind={};for(const a of city.assets||[])bykind[a.kind]=(bykind[a.kind]||0)+1;
  const types=document.createElement('h3');types.textContent='BYGGNADER I STADEN';place.append(types);
  for(const [key,val] of Object.entries(bykind).sort((a,b)=>b[1]-a[1]))place.append(detailValue(key,val));
- if(full?.activity?.length){
+ if(full?.citizens?.length){
+  const workers=document.createElement('h3');workers.textContent='FAKTISKA INVÅNARE OCH YRKEN';
+  place.append(workers);
+  for(const person of full.citizens.slice(0,12)){
+   const btn=document.createElement('button');btn.className='detail-button';
+   btn.textContent='#'+person.id+' · '+person.name+' · '+
+    (person.profession||'utforskare');
+   btn.onclick=()=>followIndividual(person.id,
+    sampleMap.get(person.id)?.x,sampleMap.get(person.id)?.y);
+   place.append(btn);
+  }
+ }
+ if(full?.recent?.length){
   const title=document.createElement('h3');title.textContent='VERKLIGA HÄNDELSER';place.append(title);
-  for(const ev of full.activity.slice(0,9)){
+  for(const ev of full.recent.slice(0,9)){
    const p=document.createElement('p');p.textContent='T+'+ev.step+' · '+ev.text;place.append(p);
   }
  }
@@ -493,8 +507,38 @@ function showOrganism(agent){
  const em=agent.emergence||{};
  const rows=[['Biologisk art',em.speciesId||'—'],
  ['Underartsgren',em.lineage?.at(-1)?.path||'—'],['Släktlinje',agent.lineage],['Genetiska moduler',agent.genome?.development?.length||0],['Segment',agent.body?.segments],['Sensorer',agent.body?.eyes],['Rörelseorgan',agent.body?.appendages],['Aktuellt mål',em.cognition?.goal||'—'],['Personlig egenskap',agent.agency?.role??'—'],
- ['Arbetsroll',agent.agency?.profession||'—'],['Arbetsplats',agent.agency?.workplace||'—'],['Energi',Number(agent.fitness||0).toFixed(2)]];
+ ['Arbetsroll',agent.agency?.profession||'—'],['Arbetsplats',agent.agency?.workplace||'—'],['Ekologisk roll',agent.body?.trophic||'—'],
+ ['Rörelseform',agent.body?.locomotion||'—'],
+ ['Energiindex',Number(agent.fitness||0).toFixed(3)]];
  for(const [k,v] of rows)out.append(detailValue(k,v));
+ const genome=agent.genome||{},body=agent.body?.functions||{};
+ const dnaTitle=document.createElement('h3');dnaTitle.textContent='DNA & UTVECKLINGSREGLER';
+ out.append(dnaTitle);
+ for(const [k,v] of [
+  ['Utvecklingsgener',genome.development?.length||0],
+  ['Uttryckta gener',agent.body?.expressedGenes||0],
+  ['Kromosomregioner',new Set(genome.chromosomes||[]).size],
+  ['Regulatoriska system',genome.regulators?.length||0],
+  ['Ärftliga locus',genome.loci?.length||0],
+  ['Mutationer',genome.mutations||0],
+  ['Temperaturpreferens',(genome.temperatureOpt??.5).toFixed(2)],
+  ['Fuktighetsoptimum',(genome.moistureOpt??.5).toFixed(2)]
+ ])out.append(detailValue(k,v));
+ const forces=document.createElement('h3');forces.textContent='FUNKTIONELL ANATOMI';
+ out.append(forces);
+ for(const [k,label] of [
+  ['motor','Rörelse'],['sensing','Perception'],
+  ['manipulation','Gripförmåga'],['armor','Försvar'],
+  ['predation','Predation'],['photosynthesis','Fotosyntes'],
+  ['forage','Födosök'],['aquatic','Vattenanpassning'],
+  ['symbiosis','Symbios'],['cost','Energikostnad']])
+   out.append(detailValue(label,Number(body[k]||0).toFixed(2)));
+ if(genome.mutationHistory?.length){
+  const history=document.createElement('h3');history.textContent='NEDÄRVDA MUTATIONER';
+  out.append(history);
+  for(const mutation of genome.mutationHistory.slice(-8))
+   out.append(detailValue('Mutation',mutation));
+ }
  const btn=document.createElement('button');btn.className='detail-button';
  btn.textContent=followAgentId===agent.id?'◎ SLUTA FÖLJA':'◎ FÖLJ DENNA INDIVID';
  btn.onclick=()=>followAgentId===agent.id?(stopFollowingIndividual(),announce('Individföljning avslutad')):
