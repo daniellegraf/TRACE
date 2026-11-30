@@ -708,7 +708,12 @@ function render(){
  const summaries=visibleCities.map(c=>{
   const summary=siteSummary(c);
   summary.assetCount=(c.assets||[]).length;
-  summary.assets=(c.assets||[]).slice(-180).map(a=>({
+  // Send only visible detailed geometry. Global statistics remain derived
+  // from every real asset, avoiding huge workers messages at 100+ cities.
+  const vw=W/camera.zoom,vh=H/camera.zoom;
+  const nearby=Math.abs(c.x-camera.x)<vw*.65+16&&Math.abs(c.y-camera.y)<vh*.65+12;
+  const limit=camera.zoom<1.6?48:camera.zoom<3?90:nearby?220:12;
+  summary.assets=(c.assets||[]).slice(-limit).map(a=>({
    id:a.id,kind:a.kind,x:a.x,y:a.y,modules:a.modules?.length||0,capacity:a.capacity||1,
    author:a.author||null,title:a.title||''
   }));
