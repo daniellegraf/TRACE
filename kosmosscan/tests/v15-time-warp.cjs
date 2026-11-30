@@ -9,9 +9,9 @@ const fs=require('node:fs'),path=require('node:path');
 const vm=require('node:vm'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
 function engine(seed){
- let now=0,frames=[],errors=[],messages=[],timerDelay=[];
+ let now=0,cpuSamples=0,frames=[],errors=[],messages=[],timerDelay=[];
  const scope=vm.createContext({
-  console,performance:{now:()=>now},
+  console,performance:{now:()=>now+cpuSamples++*.05},
   setTimeout:(fn,delay)=>{timerDelay.push(delay);return 1},
   clearTimeout:()=>{},
   postMessage:m=>{
