@@ -21,10 +21,11 @@ function create(random,genetics){
   let matched=null;
   if(parent&&parent.speciesId){
    const ancestral=speciesByID(parent.speciesId);
-   if(ancestral&&G.distance(genome,ancestral.reference)<.24)matched=ancestral;
+   // A single new appendage is variation, not a new biological species.
+   if(ancestral&&(a.gen<7||G.distance(genome,ancestral.reference)<.72))matched=ancestral;
   }
   if(!matched&&species.length){
-   let best=.24;
+   let best=.46;
    const start=Math.max(0,species.length-80);
    for(let j=start;j<species.length;j++){
     const s=species[j],d=G.distance(genome,s.reference);
