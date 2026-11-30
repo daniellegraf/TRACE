@@ -1,4 +1,4 @@
-name: KOSMOSSCAN V12 simulation regression
+name: KOSMOSSCAN V13 evolution and visual regression
 on:
   push:
     branches:
@@ -17,4 +17,6 @@ jobs:
         with:
           node-version: '22'
       - name: Species, economy, transport and causality tests
-        run: node kosmosscan/tests/v12-smoke.cjs
+        run: |
+          node kosmosscan/tests/v12-smoke.cjs
+          node kosmosscan/tests/v13-regression.cjs
