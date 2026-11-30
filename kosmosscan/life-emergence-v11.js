@@ -3,8 +3,8 @@
    scripted age-to-technology jumps or random visual agents. */
 (function(root){
 'use strict';
-function create(random,genetics){
- const R=random,G=genetics,T12=V12Taxonomy.create(genetics),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function create(random,genetics,taxonomy){
+ const R=random,G=genetics,T12=taxonomy.create(genetics),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
  let species=[],roads=[],shipments=[],history=[],nextShipment=0,nextRoad=0;
  let delivered=0,totalCargo=0,brokenProjects=0,decisions=0;
