@@ -2,7 +2,7 @@
  * imports this worker; no visual random source can mutate simulation RNG.
  */
 'use strict';
-importScripts('./v15-terrain.js');
+importScripts('./v15-terrain.js?rev=14-1-visual');
 let world=null,seed=1,token=0;
 onmessage=e=>{
  const m=e.data||{};
