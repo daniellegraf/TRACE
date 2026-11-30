@@ -162,7 +162,7 @@ function drawRoads(){
  }
 }
 function buildingLocation(city,asset){
- const n=city.assets?.length||1;
+ const n=city.assetCount||city.assets?.length||1;
  const r=Math.min(13,2.4+Math.sqrt(n)*.39);
  return {x:city.x+(Number(asset.x)||0)*r,y:city.y+(Number(asset.y)||0)*r};
 }
@@ -200,7 +200,7 @@ function buildingDraw(city,a,p,scale){
 function drawCity(city){
  if(!show.buildings)return;
  const center=coord(city.x,city.y),assets=city.assets||[],works=city.works||[];
- const count=assets.length,rad=Math.min(13,2.4+Math.sqrt(Math.max(1,count))*.39);
+ const count=city.assetCount||assets.length,rad=Math.min(13,2.4+Math.sqrt(Math.max(1,count))*.39);
  const scale=size.w/viewRect().w,rr=rad*scale;
  if(!inScreen(center,rr+80))return;
  ctx.save();
@@ -302,16 +302,19 @@ function drawCreatures(now){
  }
 }
 function drawTraffic(){
- if(!show.traffic||!frame?.v11)return;
- for(const a of frame.v11.carriers||[]){
+ if(!show.traffic||!frame)return;
+ const all=[...(frame.v11?.carriers||[]).map(o=>({...o,to:o.destination,trade:false})),
+  ...(frame.v12?.carriers||[]).map(o=>({...o,trade:true}))];
+ const lookup=new Map((frame.sites||[]).map(s=>[s.id,s]));
+ for(const a of all){
   const p=coord(a.x,a.y);if(!inScreen(p,20))continue;
-  const sz=clamp(3+view.zoom*.65,4,10);
-  const city=(frame.sites||[]).find(c=>c.id===a.destination);
+  const sz=clamp(3+view.zoom*.65,4,10),city=lookup.get(a.to);
   const heading=city?Math.atan2(city.y-a.y,city.x-a.x):0;
   ctx.save();ctx.translate(p.x,p.y);ctx.rotate(heading);
-  ctx.fillStyle='#f6d393';ctx.strokeStyle='#513a1a';ctx.lineWidth=1;
+  ctx.fillStyle=a.trade?'#c2e0d2':'#f6d393';ctx.strokeStyle='#39423a';ctx.lineWidth=1;
   ctx.beginPath();ctx.moveTo(sz*1.35,0);ctx.lineTo(-sz*.9,-sz*.75);
-  ctx.lineTo(-sz*.42,0);ctx.lineTo(-sz*.9,sz*.75);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+  ctx.lineTo(-sz*.42,0);ctx.lineTo(-sz*.9,sz*.75);ctx.closePath();
+  ctx.fill();ctx.stroke();ctx.restore();
  }
 }
 function drawDensity(){
@@ -353,9 +356,12 @@ function renderCityDetails(city,full){
  const place=$('inspectorBody');place.replaceChildren();
  const kicker=document.createElement('small');kicker.textContent='GEOGRAFISK BOSÄTTNING #'+city.id;place.append(kicker);
  const h=document.createElement('h2');h.textContent=city.name;place.append(h);
- const text=document.createElement('p');text.textContent=(city.assets?.length||0)+' färdigställda byggnader, '+(city.works?.length||0)+' aktiva byggprojekt. Alla objekt tillhör simulationens världstillstånd.';place.append(text);
+ const text=document.createElement('p');text.textContent=(city.assetCount||city.assets?.length||0)+' färdigställda byggnader, '+(city.works?.length||0)+' aktiva byggprojekt. Alla objekt tillhör simulationens världstillstånd.';place.append(text);
  const h3=document.createElement('h3');h3.textContent='STADENS FAKTISKA DATA';place.append(h3);
- [['Samhälle',city.clanName],['Invånare (uppskattat)',fmt(city.population)],['Stadsnivå',city.level],['Bostäder',city.homes],['Gårdar',city.farms],['Verkstäder',city.workshops],['Forskningshus',city.library],['Lokalt material',Number(city.inventory?.material||0).toFixed(1)],['Byggprojekt',city.works?.length||0]].forEach(([k,v])=>place.append(detailValue(k,v)));
+ [['Samhälle',city.clanName],['Invånare (uppskattat)',fmt(city.population)],['Stadsnivå',city.level],['Bostäder',city.homes],['Gårdar',city.farms],['Verkstäder',city.workshops],['Forskningshus',city.library],['Lokalt material',Number(city.inventory?.material||0).toFixed(1)],
+ ['Lokal föda',Number(city.inventory?.food||0).toFixed(1)],
+ ['Marknadsform',city.market?.regime||'gemensam'],['Lagerregel: föda',Number(city.market?.reserveFood||0).toFixed(1)],
+ ['Bokfört bytesvärde',Number(city.market?.ledger||0).toFixed(2)],['Byggprojekt',city.works?.length||0]].forEach(([k,v])=>place.append(detailValue(k,v)));
  const bykind={};for(const a of city.assets||[])bykind[a.kind]=(bykind[a.kind]||0)+1;
  const types=document.createElement('h3');types.textContent='BYGGNADER I STADEN';place.append(types);
  for(const [key,val] of Object.entries(bykind).sort((a,b)=>b[1]-a[1]))place.append(detailValue(key,val));
@@ -399,7 +405,8 @@ function showOrganism(agent){
  const h=document.createElement('h2');h.textContent='Organism #'+agent.id;out.append(h);
  out.append(drawPhenotype(agent.body));
  const em=agent.emergence||{};
- const rows=[['Biologisk art',em.speciesId||'—'],['Släktlinje',agent.lineage],['Genetiska moduler',agent.genome?.development?.length||0],['Segment',agent.body?.segments],['Sensorer',agent.body?.eyes],['Rörelseorgan',agent.body?.appendages],['Aktuellt mål',em.cognition?.goal||'—'],['Samhällsroll',agent.agency?.role??'—'],['Energi',Number(agent.fitness||0).toFixed(2)]];
+ const rows=[['Biologisk art',em.speciesId||'—'],
+ ['Underartsgren',em.lineage?.at(-1)?.path||'—'],['Släktlinje',agent.lineage],['Genetiska moduler',agent.genome?.development?.length||0],['Segment',agent.body?.segments],['Sensorer',agent.body?.eyes],['Rörelseorgan',agent.body?.appendages],['Aktuellt mål',em.cognition?.goal||'—'],['Samhällsroll',agent.agency?.role??'—'],['Energi',Number(agent.fitness||0).toFixed(2)]];
  for(const [k,v] of rows)out.append(detailValue(k,v));
  const title=document.createElement('h3');title.textContent='INDIVIDUELL HISTORIA';out.append(title);
  for(const entry of (em.episodes||[]).slice(-8).reverse()){
@@ -420,21 +427,43 @@ function renderSpecies(item){
  }
  $('inspector').classList.remove('hidden');
 }
+function showTaxon(item){
+ if(!item)return;
+ const out=$('inspectorBody');out.replaceChildren();
+ const tag=document.createElement('small');tag.textContent='FAKTISKT UPPKOMMEN UNDERARTSGREN';out.append(tag);
+ const h=document.createElement('h2');h.textContent=item.path;out.append(h);
+ [['Huvudart',item.speciesId],['Grundare','#'+item.founder],['Generation av förgrening',item.depth],
+ ['Uppkomststeg',item.created],['Registrerade individer',item.members],
+ ['Direkta undergrenar',item.children],['Representationskapacitet, nivå 1','50 000+'],
+ ['Representationskapacitet, nivå 2','10 000+']].forEach(([k,v])=>out.append(detailValue(k,v)));
+ const title=document.createElement('h3');title.textContent='VERKLIG GENEALOGI';out.append(title);
+ for(const a of item.parents||[])out.append(detailValue(a.path,'Grundare #'+a.founder));
+ for(const branch of item.childrenPreview||[]){
+  const btn=document.createElement('button');btn.className='detail-button';
+  btn.textContent='UNDERSÖK '+branch.path;
+  btn.onclick=()=>send({type:'inspectTaxon',id:branch.id});out.append(btn);
+ }
+ $('inspector').classList.remove('hidden');
+}
 function updatePanel(){
  if(!frame)return;
  const m=frame.metrics||{},e=m.emergence||{};
- const pairs=[['mPopulation',m.count],['mSpecies',e.species],['mCities',m.cities],['mBuildings',m.social?.constructed??m.buildings],['mShipments',e.delivered],['eTransit',e.inTransit],['eDeliveries',e.delivered],['eMaterials',e.materialsMoved],['eRoads',e.roads]];
+ const trade=frame.v12||{},pairs=[['mPopulation',m.count],['mSpecies',e.species],
+ ['mSubspecies',e.taxonomy?.subspecies||0],['mCities',m.cities],['mBuildings',m.social?.constructed??m.buildings],['mShipments',(e.delivered||0)+(trade.completed||0)],
+ ['eTransit',(e.inTransit||0)+(trade.activeTrades||0)],
+ ['eDeliveries',(e.delivered||0)+(trade.completed||0)],
+ ['eMaterials',(e.materialsMoved||0)+(trade.goodsMoved||0)],['eRoads',e.roads]];
  for(const [k,v] of pairs)$(k).textContent=fmt(v);
  $('tickLabel').textContent='STEG '+fmt(m.ticks);
  $('runState').textContent=paused?'PAUSAD':'SIMULERAR';
- const sites=(frame.sites||[]).slice().sort((a,b)=>(b.assets?.length||0)-(a.assets?.length||0));
+ const sites=(frame.sites||[]).slice().sort((a,b)=>(b.assetCount||0)-(a.assetCount||0));
  const featured=sites[0],out=$('featuredCity');out.replaceChildren();
  if(featured){
   const title=document.createElement('h3');title.textContent=featured.name;out.append(title);
-  const p=document.createElement('p');p.textContent=featured.clanName+' · '+fmt(featured.population)+' invånare · '+(featured.assets?.length||0)+' färdiga byggnader · '+(featured.works?.length||0)+' pågående projekt';out.append(p);
+  const p=document.createElement('p');p.textContent=featured.clanName+' · '+fmt(featured.population)+' invånare · '+(featured.assetCount||featured.assets?.length||0)+' färdiga byggnader · '+(featured.works?.length||0)+' pågående projekt';out.append(p);
   const b=document.createElement('button');b.textContent='UTFORSKA STADEN ↗';b.onclick=()=>openCity(featured);out.append(b);
   $('areaTitle').textContent=featured.name+' · en civilisation växer';
-  $('areaSubtitle').textContent=featured.clanName+' · '+(featured.assets?.length||0)+' byggnader · verkliga transportflöden';
+  $('areaSubtitle').textContent=featured.clanName+' · '+(featured.assetCount||featured.assets?.length||0)+' byggnader · verkliga transportflöden';
  }else{out.textContent='Världen håller på att utveckla sina första samhällen.';}
  function feedTo(root,entries){
   const box=$(root);box.replaceChildren();
@@ -447,16 +476,25 @@ function updatePanel(){
   if(!entries.length)box.textContent='Inga händelser ännu.';
  }
  const ev=(frame.v11?.events||[]).slice().reverse();
- feedTo('overviewEvents',ev.slice(0,5));
- feedTo('historyFeed',ev.concat(frame.events||[]).slice(0,70));
+ feedTo('overviewEvents',ev.concat((frame.v12?.events||[]).slice().reverse()).sort((a,b)=>b.step-a.step).slice(0,5));
+ feedTo('historyFeed',ev.concat(frame.v12?.events||[],frame.events||[]).sort((a,b)=>(b.step??b.tick)-(a.step??a.tick)).slice(0,90));
  const list=$('cityList');list.replaceChildren();
  for(const s of sites.slice(0,90)){
   const c=document.createElement('article');c.className='object-card';
   const tag=document.createElement('div');tag.className='kicker';tag.textContent=s.clanName+' / NIVÅ '+s.level;
-  const h=document.createElement('h3');h.textContent=s.name;const p=document.createElement('p');p.textContent=(s.assets?.length||0)+' byggnader · '+(s.works?.length||0)+' aktiva projekt';
+  const h=document.createElement('h3');h.textContent=s.name;const p=document.createElement('p');p.textContent=(s.assetCount||s.assets?.length||0)+' byggnader · '+(s.works?.length||0)+' aktiva projekt';
   const b=document.createElement('button');b.textContent='UTFORSKA ↗';b.onclick=()=>openCity(s);c.append(tag,h,p,b);list.append(c);
  }
  const speciesBox=$('speciesList');speciesBox.replaceChildren();
+ const taxons=frame.v11?.taxonomy?.recent||[];
+ for(const tx of taxons.slice().reverse()){
+  const c=document.createElement('article');c.className='object-card';
+  const tag=document.createElement('div');tag.className='kicker';tag.textContent='FAKTISK UNDERARTSGREN · DJUP '+tx.depth;
+  const h=document.createElement('h3');h.textContent=tx.path;
+  const p=document.createElement('p');p.textContent='Art #'+tx.species+' · '+tx.members+' registrerade individer';
+  const b=document.createElement('button');b.textContent='FÖLJ SLÄKTTRÄD ↗';b.onclick=()=>send({type:'inspectTaxon',id:tx.id});
+  c.append(tag,h,p,b);speciesBox.append(c);
+ }
  for(const sp of (frame.v11?.speciesPreview||[]).slice().reverse()){
   const c=document.createElement('article');c.className='object-card';
   const tag=document.createElement('div');tag.className='kicker';tag.textContent='BIOLOGISK SLÄKTLINJE';
@@ -466,11 +504,38 @@ function updatePanel(){
   c.append(tag,h,p,b);speciesBox.append(c);
  }
  const eco=$('economyBody');eco.replaceChildren();
- for(const s of (frame.v11?.carriers||[]).slice(-30)){
-  const c=(frame.sites||[]).find(x=>x.id===s.destination);
-  const div=document.createElement('div');div.className='feed-entry';div.textContent='Individ #'+s.actor+' transporterar '+Number(s.amount||0).toFixed(1)+' material till '+(c?.name||'bosättning #'+s.destination);eco.append(div);
+ const tradeData=frame.v12||{};
+ for(const o of (tradeData.carriers||[]).slice(-25).reverse()){
+  const source=(frame.sites||[]).find(x=>x.id===o.from);
+  const target=(frame.sites||[]).find(x=>x.id===o.to);
+  const div=document.createElement('div');div.className='feed-entry';
+  div.textContent='HANDEL · Individ #'+o.actor+' transporterar '+Number(o.amount).toFixed(2)+
+   ' '+o.kind+' från '+(source?.name||'#'+o.from)+' till '+(target?.name||'#'+o.to);
+  eco.append(div);
  }
- if(!eco.children.length)eco.textContent='För närvarande inga observerade transporter.';
+ for(const o of (tradeData.transactions||[]).slice().reverse()){
+  const src=(frame.sites||[]).find(x=>x.id===o.from),dest=(frame.sites||[]).find(x=>x.id===o.to);
+  const div=document.createElement('div');div.className='feed-entry';
+  div.textContent='GENOMFÖRD AFFÄR · '+Number(o.quantity||0).toFixed(1)+' '+o.kind+
+   ' · '+(src?.name||'#'+o.from)+' → '+(dest?.name||'#'+o.to)+
+   ' · bytesvärde '+Number(o.price||0).toFixed(2);eco.append(div);
+ }
+ for(const rule of (tradeData.rules||[]).slice(-10).reverse()){
+  const city=(frame.sites||[]).find(x=>x.id===rule.city);
+  const div=document.createElement('div');div.className='feed-entry';
+  div.textContent='SAMHÄLLSREGEL · '+(city?.name||'#'+rule.city)+' · '+
+   (rule.type==='municipal_reserve'?'Reservkrav: föda '+Number(rule.foodMinimum||0).toFixed(1)+
+    ', material '+Number(rule.materialMinimum||0).toFixed(1):'Marknadsstadga med verklig leveransplikt');
+  eco.append(div);
+ }
+ for(const s of (frame.v11?.carriers||[]).slice(-15)){
+  const c=(frame.sites||[]).find(x=>x.id===s.destination);
+  const div=document.createElement('div');div.className='feed-entry';
+  div.textContent='BYGGFRAKT · Individ #'+s.actor+' transporterar '+
+   Number(s.amount||0).toFixed(1)+' material till '+(c?.name||'#'+s.destination);eco.append(div);
+ }
+ if(!eco.children.length)eco.textContent='Ännu inga marknader eller transporter har bildats.';
+
 }
 function openPanel(p){
  document.querySelectorAll('.viewtab').forEach(t=>t.classList.toggle('active',t.dataset.panel===p));
@@ -503,6 +568,7 @@ function initWorker(supplied,restore){
    renderCityDetails(selectedCity,msg.data);
   }
   else if(msg.type==='speciesDetail'){renderSpecies(msg.data);}
+  else if(msg.type==='taxonDetail'){showTaxon(msg.data);}
   else if(msg.type==='organismDetail'){showOrganism(msg.agent);$('inspector').classList.remove('hidden');}
   else if(msg.type==='checkpoint'){
    try{
