@@ -62,7 +62,7 @@ An additional pair of 1,101-step runs with the **same seed** and different camer
 
 Synthetic DOM+Canvas test from the actual frontend source also instantiated V14 city drawings, received and processed actual worker-shaped messages, opened species and life details, triggered random individual selection and continued its requestAnimationFrame loop without a JavaScript exception. **This was not a real browser/GPU FPS test.**
 
-Tests committed: `tests/v14-regression.cjs` and the existing V12/V13 regression suite; GitHub workflow includes the V14 test, but external CI execution may not have been independently confirmed.
+**Verified GitHub Actions CI:** SUCCESS on commit `a6c669563bda9fb730f54a26a77abe2e2f08ac21`, run [46457099329](https://github.com/daniellegraf/TRACE/actions/runs/46457099329). All six actual Node checks passed: V12 smoke, V13 genetics/render regression, V13 individual-follow mock UI, V13 ecological long-run, V14 engine/determinism/biography regression, and V14 planet/canvas/random-life UI. This verifies source execution and mocked DOM but does not measure real browser FPS. V14 UI file: `tests/v14-ui.cjs`.
 
 ### IMPORTANT LIMITATIONS — NOT IMPLEMENTED YET
 
@@ -83,6 +83,7 @@ node kosmosscan/tests/v13-regression.cjs
 node kosmosscan/tests/v13-ui-follow.cjs
 node kosmosscan/tests/v13-ecology-longrun.cjs
 node kosmosscan/tests/v14-regression.cjs
+node kosmosscan/tests/v14-ui.cjs
 ```
 
 All claims should be based on these code tests, a separately checked deployment and explicit real-browser testing when available.
