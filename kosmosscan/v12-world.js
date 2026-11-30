@@ -1,0 +1,556 @@
+/* KOSMOSSCAN V12 — a single continuous, geographically grounded observer.
+   Uses real worker world/terrain, sites/assets/works, roads, couriers and organisms.
+   No exoplanet search, fake traffic particles or full-screen glow overlay. */
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id);
+const canvas=$('worldCanvas'),stage=$('stage'),ctx=canvas.getContext('2d',{alpha:false});
+const W=180,H=112,clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),fmt=n=>Math.round(Number(n)||0).toLocaleString('sv-SE');
+const palette={dwelling:'#d6bb93',farm:'#90a66b',workshop:'#c6a37a',academy:'#b7d2be',power:'#caaf87',observatory:'#afc8c0',exchange:'#e3c18d',archive:'#a3c0ae',clinic:'#b8d1b3',council:'#c9b39a',transport:'#b9ab91',factory:'#c9a58c',shipyard:'#c4b197',commons:'#9cba86',communication:'#bac1ab'};
+const colors=['#325b53','#577c5c','#9c9b69','#746e52','#8a987e','#688f94'];
+let worker=null,frame=null,geography=null,terrainCanvas=null,paused=false,fast=false,seed=119073,active=false;
+let selectedCity=null,selectedAgent=null,detail=null,worldZoom=1;
+let view={x:90,y:56,zoom:1},target={x:90,y:56,zoom:1};
+let dragging=false,moved=false,down=null,dragStart=null,cameraOverride=false,follow=false;
+let show={buildings:true,roads:true,life:true,traffic:true,labels:true};
+let sampleMap=new Map(),sampleAt=0,lastPaint=0,lastMetrics=0,lastDetails=0;
+let size={w:1,h:1,dpr:1},toastTimer=null,centered=false,overviewUpdate=0;
+const hash=n=>{let v=(n|0)>>>0;v=Math.imul(v^(v>>>16),0x7feb352d);v=Math.imul(v^(v>>>15),0x846ca68b);return(v^(v>>>16))>>>0};
+const textSafe=x=>String(x??'');
+function announce(message){
+ const t=$('toast');t.textContent=message;t.classList.remove('hidden');
+ clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.add('hidden'),3600);
+}
+function send(m){worker?.postMessage(m)}
+function resize(){
+ const rect=stage.getBoundingClientRect();size.w=Math.max(1,rect.width);size.h=Math.max(1,rect.height);
+ size.dpr=Math.min(2,window.devicePixelRatio||1);canvas.width=Math.round(size.w*size.dpr);canvas.height=Math.round(size.h*size.dpr);
+}
+window.addEventListener('resize',resize,{passive:true});
+function viewRect(){
+ let aspect=size.w/size.h;
+ const baseW=Math.max(W,H*aspect);
+ return{w:baseW/view.zoom,h:baseW/aspect/view.zoom};
+}
+function coord(x,y){
+ const v=viewRect();
+ return{x:size.w*.5+(x-view.x)*size.w/v.w,y:size.h*.5+(y-view.y)*size.h/v.h};
+}
+function unproject(px,py){
+ const v=viewRect();return{x:view.x+(px/size.w-.5)*v.w,y:view.y+(py/size.h-.5)*v.h};
+}
+function clampCamera(obj){
+ obj.zoom=clamp(obj.zoom,1,18);
+ const vw=Math.max(W,H*(size.w/size.h))/obj.zoom;
+ const vh=vw/(size.w/size.h);
+ obj.x=vw>=W?W/2:clamp(obj.x,vw/2,W-vw/2);
+ obj.y=vh>=H?H/2:clamp(obj.y,vh/2,H-vh/2);
+ return obj;
+}
+function cameraChanged(){
+ clampCamera(target);
+ send({type:'camera',view:{x:target.x,y:target.y,zoom:target.zoom}});
+ $('zoomReadout').textContent='×'+target.zoom.toFixed(1);
+}
+function centerOnLife(){
+ const sites=frame?.sites||[],dens=frame?.density;
+ let x=0,y=0,total=0;
+ if(sites.length){
+  // Use the dominant settlement as a robust center. Outlying villages
+  // must not pull the camera into empty land.
+  const largest=sites.slice().sort((a,b)=>(b.assets?.length||0)-(a.assets?.length||0))[0];
+  const anchor=largest||sites[0];
+  for(const s of sites){
+   const d=Math.hypot(s.x-anchor.x,s.y-anchor.y);
+   if(d>43)continue;
+   const weight=1+Math.sqrt(1+(s.assets?.length||0))*2;
+   x+=s.x*weight;y+=s.y*weight;total+=weight;
+  }
+ }
+ if(!total&&dens){
+  for(let i=0;i<dens.length;i++){
+   const n=dens[i];if(!n)continue;
+   x+=((i%36+.5)*W/36)*n;y+=(Math.floor(i/36)+.5)*H/24*n;total+=n;
+  }
+ }
+ if(!total){x=90;y=56;total=1;}
+ target.x=x/total;target.y=y/total;
+ if(sites.length){
+  const local=sites.filter(s=>Math.hypot(s.x-target.x,s.y-target.y)<38);
+  const spread=local.reduce((m,s)=>Math.max(m,Math.abs(s.x-target.x),Math.abs(s.y-target.y)),8);
+  target.zoom=clamp(180/(spread*3.1),1.25,5.6);
+ }else target.zoom=clamp(target.zoom,1.3,3.2);
+ clampCamera(target);cameraChanged();cameraOverride=false;centered=true;
+}
+function zoomAt(multiplier,px=size.w/2,py=size.h/2){
+ const point=unproject(px,py),next=clamp(target.zoom*multiplier,1,18);
+ const factor=target.zoom/next;
+ target.x=point.x+(target.x-point.x)*factor;
+ target.y=point.y+(target.y-point.y)*factor;
+ target.zoom=next;cameraOverride=true;follow=false;cameraChanged();
+}
+const earthColor=(type,wet,temp,n,xx,yy)=>{
+ const cool=clamp(.65+(temp-.5)*.25,.5,.9);
+ const k=(hash((xx+yy*W)^seed)&255)/255;
+ const lift=(k-.5)*9;
+ let color;
+ if(type===0)color=[34,76,83];
+ else if(type===1)color=[61,101,77];
+ else if(type===2)color=[118,126,87];
+ else color=[144,128,95];
+ const wetness=wet>0.71?[-8,9,10]:wet<.3?[12,-8,-10]:[0,0,0];
+ return [0,1,2].map((j)=>Math.round(clamp(color[j]*cool+lift+wetness[j],0,255)));
+};
+function generateTerrain(){
+ if(!geography)return;
+ const off=document.createElement('canvas');off.width=W*4;off.height=H*4;
+ const out=off.getContext('2d',{alpha:false});
+ const pixel=out.createImageData(W*4,H*4);
+ const terrain=geography.terrain,water=geography.water,temp=geography.temperature;
+ // Neighbor-aware microtexture: stable, crisp terrain, no gradient fog.
+ for(let y=0;y<H*4;y++)for(let x=0;x<W*4;x++){
+  const gx=Math.floor(x/4),gy=Math.floor(y/4),j=gx+gy*W;
+  const type=terrain[j],wet=water[j],tp=temp[j],c=earthColor(type,wet,tp,j,gx,gy);
+  const texture=(hash(x*1147+y*3307+seed)&255)/255;
+  const grain=(texture-.5)*9;
+  const k=4*(x+y*W*4);for(let z=0;z<3;z++)pixel.data[k+z]=clamp(c[z]+grain,0,255);
+  pixel.data[k+3]=255;
+ }
+ out.putImageData(pixel,0,0);
+ // Coastlines and tectonic / biome seams provide geographical relief.
+ out.save();out.scale(4,4);
+ for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){
+  const j=x+y*W,t=terrain[j],t1=terrain[j+1],t2=terrain[j+W];
+  if(t===0&&t1!==0||t!==0&&t1===0){out.strokeStyle='#c2b79088';out.lineWidth=.2;out.beginPath();out.moveTo(x+1,y);out.lineTo(x+1,y+1);out.stroke();}
+  if(t===0&&t2!==0||t!==0&&t2===0){out.strokeStyle='#c2b79066';out.lineWidth=.2;out.beginPath();out.moveTo(x,y+1);out.lineTo(x+1,y+1);out.stroke();}
+  if(t===3&&hash(j)%17===0){out.strokeStyle='#554f4188';out.lineWidth=.35;out.beginPath();out.moveTo(x-.45,y+.6);out.lineTo(x+.3,y-.5);out.lineTo(x+.65,y+.3);out.stroke();}
+  if(t===1&&hash(j)%29===0){out.fillStyle='#153f3455';out.beginPath();out.arc(x,y,.8,0,Math.PI*2);out.fill();}
+ }
+ out.restore();terrainCanvas=off;
+}
+function roundRect(x,y,w,h,r,fill,stroke){
+ if(w<=0||h<=0)return;const rr=Math.min(r,w/2,h/2);
+ ctx.beginPath();ctx.roundRect(x,y,w,h,rr);
+ if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.stroke()}
+}
+function drawTerrain(){
+ ctx.fillStyle='#284949';ctx.fillRect(0,0,size.w,size.h);
+ if(!terrainCanvas)return;
+ const tl=coord(0,0),br=coord(W,H);
+ ctx.imageSmoothingEnabled=true;
+ ctx.drawImage(terrainCanvas,tl.x,tl.y,br.x-tl.x,br.y-tl.y);
+}
+function inScreen(p,margin=60){return p.x>=-margin&&p.x<size.w+margin&&p.y>=-margin&&p.y<size.h+margin}
+function lighten(hex,delta){
+ const n=parseInt(hex.slice(1),16);const a=[n>>>16,(n>>>8)&255,n&255];
+ return '#'+a.map(c=>clamp(c+delta,0,255).toString(16).padStart(2,'0')).join('');
+}
+function drawRoads(){
+ if(!show.roads||!frame?.v11)return;
+ for(const road of frame.v11.roads||[]){
+  const points=road.polyline?.length?road.polyline:[[road.x1,road.y1],[road.x2,road.y2]];
+  if(points.length<2)continue;
+  const first=coord(points[0][0],points[0][1]),last=coord(points.at(-1)[0],points.at(-1)[1]);
+  if(!inScreen(first,250)&&!inScreen(last,250))continue;
+  const make=()=>{ctx.beginPath();points.forEach((v,i)=>{const p=coord(v[0],v[1]);if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);})};
+  const width=clamp(.9+view.zoom*.53+Math.log2(1+road.capacity)*.46,1.2,9);
+  ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
+  make();ctx.lineWidth=width+2.6;ctx.strokeStyle='#23352d';ctx.stroke();
+  make();ctx.lineWidth=width;ctx.strokeStyle='#d3b88a';ctx.stroke();
+  if(view.zoom>4.5){ctx.setLineDash([6,8]);make();ctx.lineWidth=.8;ctx.strokeStyle='#f0dbc1b0';ctx.stroke();}
+  ctx.restore();
+ }
+}
+function buildingLocation(city,asset){
+ const n=city.assets?.length||1;
+ const r=Math.min(13,2.4+Math.sqrt(n)*.39);
+ return {x:city.x+(Number(asset.x)||0)*r,y:city.y+(Number(asset.y)||0)*r};
+}
+function buildingDraw(city,a,p,scale){
+ const kind=a.kind||'dwelling';const base=palette[kind]||'#cbbea1';
+ const h=hash((a.id||1)*13+(a.modules||0)*17+(city.style||0)*37);
+ const tall=kind==='observatory'||kind==='communication'||kind==='power'||kind==='factory';
+ const large=kind==='workshop'||kind==='academy'||kind==='council'||kind==='shipyard';
+ const bw=clamp(2+scale*(large?1.12:.9),2.1,19)*(h%3===0?1.24:1);
+ const bh=clamp(1.7+scale*(tall?1.3:.85),2,18);
+ if(kind==='farm'||kind==='commons'){
+  ctx.save();ctx.translate(p.x,p.y);ctx.rotate((h%7)*Math.PI/14);
+  roundRect(-bw*.62,-bh*.75,bw*1.25,bh*1.5,2,'#67835b','#aec38c');
+  ctx.strokeStyle='#bed39a';ctx.lineWidth=Math.max(.6,bw*.09);
+  for(let i=-1;i<=1;i++){ctx.beginPath();ctx.moveTo(-bw*.45,i*bh*.36);ctx.lineTo(bw*.45,i*bh*.36);ctx.stroke()}
+  ctx.restore();return;
+ }
+ ctx.save();
+ const sh=clamp(scale*.48,1,8);
+ roundRect(p.x-bw*.5+sh,p.y-bh*.5+sh,bw,bh,1.4,'#1c3130b0');
+ roundRect(p.x-bw*.5,p.y-bh*.5,bw,bh,1.5,base,lighten(base,21));
+ ctx.fillStyle=lighten(base,30);ctx.beginPath();
+ ctx.moveTo(p.x-bw*.55,p.y-bh*.5);ctx.lineTo(p.x,p.y-bh*.5-Math.min(11,scale*.54+1));
+ ctx.lineTo(p.x+bw*.55,p.y-bh*.5);ctx.closePath();ctx.fill();
+ if(tall){
+  const towerW=bw*.26;ctx.fillStyle=lighten(base,15);
+  ctx.fillRect(p.x+bw*.09,p.y-bh*.65-Math.min(15,scale*.8),towerW,Math.min(17,scale*.84));
+ }
+ if(view.zoom>3.5){
+  const windowSize=clamp(scale*.15,1,2.3);
+  ctx.fillStyle='#334a48';for(let i=-1;i<=1;i++)ctx.fillRect(p.x+bw*i*.27-windowSize/2,p.y-windowSize/2,windowSize,windowSize);
+ }
+ ctx.restore();
+}
+function drawCity(city){
+ if(!show.buildings)return;
+ const center=coord(city.x,city.y),assets=city.assets||[],works=city.works||[];
+ const count=assets.length,rad=Math.min(13,2.4+Math.sqrt(Math.max(1,count))*.39);
+ const scale=size.w/viewRect().w,rr=rad*scale;
+ if(!inScreen(center,rr+80))return;
+ ctx.save();
+ // Hard-edged actual built footprint: no translucent global population fog.
+ if(count){
+  ctx.fillStyle='#a89d7b29';ctx.strokeStyle='#c2af8d7a';
+  ctx.lineWidth=clamp(.7+view.zoom*.17,.7,2.1);
+  ctx.beginPath();ctx.ellipse(center.x,center.y,Math.max(3,rr),Math.max(2,rr*.77),(city.style||0)*.12,0,Math.PI*2);ctx.fill();ctx.stroke();
+ }
+ if(rr<10&&view.zoom<2.2){
+  // At world scale a settlement's icon is its actual completed building count.
+  const columns=Math.min(7,Math.max(1,Math.ceil(Math.sqrt(count))));
+  const rows=Math.ceil(count/columns),cell=clamp(2.2+view.zoom*.7,2,4.8);
+  for(let i=0;i<Math.min(45,count);i++){
+   const x=center.x+(i%columns-(columns-1)/2)*cell*1.35;
+   const y=center.y+(Math.floor(i/columns)-(rows-1)/2)*cell*1.18;
+   const a=assets[i];ctx.fillStyle=palette[a?.kind]||'#d1be9e';ctx.fillRect(x-cell*.48,y-cell*.5,cell,cell*.84);
+  }
+ }else{
+  const bodyScale=clamp(1.1+view.zoom*1.0,2,20);
+  for(const a of assets){
+   const point=buildingLocation(city,a),p=coord(point.x,point.y);
+   if(!inScreen(p,35))continue;
+   buildingDraw(city,a,p,bodyScale);
+  }
+ }
+ for(const item of works){
+  if(!Number.isFinite(item.x)||!Number.isFinite(item.y))continue;
+  const p=coord(buildingLocation(city,item).x,buildingLocation(city,item).y);
+  if(!inScreen(p,40))continue;
+  const k=clamp(5+view.zoom*1.2,5,13);
+  ctx.save();ctx.strokeStyle='#edcf92';ctx.lineWidth=1.6;ctx.setLineDash([3,3]);
+  ctx.strokeRect(p.x-k/2,p.y-k/2,k,k);ctx.setLineDash([]);
+  ctx.fillStyle='#c7b073';ctx.fillRect(p.x-k/2,p.y+k*.65,k*(item.progress||0),2.5);
+  ctx.restore();
+ }
+ if(view.zoom>=1.15&&show.labels){
+  const label=city.name;const labelSize=clamp(10+view.zoom*.6,10,15);
+  ctx.font='700 '+labelSize+'px "DM Sans",sans-serif';
+  const w=ctx.measureText(label).width+18;
+  roundRect(center.x-w*.5,center.y-rr*.82-28,w,23,5,'#12272ce0','#99ab8860');
+  ctx.fillStyle='#f1eddb';ctx.textAlign='center';ctx.fillText(label,center.x,center.y-rr*.82-12);
+  const level=assets.length>=50?'STAD':assets.length>=9?'BY':'BOSÄTTNING';
+  ctx.font='700 9px "Space Mono",monospace';ctx.fillStyle='#cce8b3';
+  ctx.fillText(level+' · '+count+' BYGGN.',center.x,center.y-rr*.82-36);
+ }
+ ctx.restore();
+}
+function updateSpecimens(f){
+ const at=performance.now();const next=new Set();
+ for(const a of f.creatures||[]){
+  next.add(a.id);let old=sampleMap.get(a.id);
+  if(old){old.tx=a.x;old.ty=a.y;old.data=a;old.live=true;}
+  else sampleMap.set(a.id,{data:a,x:a.x,y:a.y,tx:a.x,ty:a.y,alpha:0,live:true});
+ }
+ for(const [id,p] of sampleMap)if(!next.has(id))p.live=false;
+ sampleAt=at;
+}
+function drawCreatures(now){
+ if(!show.life||!frame)return;
+ for(const [id,a] of sampleMap){
+  a.x+=(a.tx-a.x)*.18;a.y+=(a.ty-a.y)*.18;
+  a.alpha=clamp(a.alpha+(a.live?.06:-.075),0,1);
+  if(!a.live&&a.alpha<.02){sampleMap.delete(id);continue}
+  const p=coord(a.x,a.y);
+  if(!inScreen(p,30)||a.alpha<.03)continue;
+  ctx.save();ctx.globalAlpha=a.alpha;
+  const nodes=a.data.nodes||[],sz=clamp(1.5+view.zoom*.45,2,13),hue=a.data.color||185;
+  ctx.translate(p.x,p.y);ctx.rotate(a.data.heading||0);
+  if(view.zoom<4||nodes.length<2){
+   const count=clamp(3+Math.floor((a.data.segments||1)/4),3,9);
+   ctx.beginPath();
+   for(let i=0;i<count*2;i++){
+    const th=i*Math.PI/count;
+    const r=sz*(i%2?.7:1.04);
+    if(i===0)ctx.moveTo(Math.cos(th)*r,Math.sin(th)*r);
+    else ctx.lineTo(Math.cos(th)*r,Math.sin(th)*r);
+   }
+   ctx.closePath();ctx.fillStyle='hsl('+hue+',56%,76%)';ctx.fill();
+  }else{
+   const max=Math.max(1,...nodes.map(n=>Math.hypot(n.x||0,n.y||0)+(n.r||0)));
+   const fact=sz/max*1.9;
+   ctx.lineCap='round';ctx.lineJoin='round';
+   for(let i=1;i<nodes.length;i++){
+    const n=nodes[i],parent=nodes[n.parent]||nodes[0];
+    const flexible=['tentacle','fin','cilium','sail','joint','membrane'].includes(n.type);
+    const sway=flexible?Math.sin(now*.004+a.data.id*.4+i)*.15:0;
+    ctx.strokeStyle='hsl('+(n.hue??hue)+',63%,72%)';
+    ctx.lineWidth=clamp((n.r||.1)*fact*1.4,.8,4);
+    ctx.beginPath();ctx.moveTo((parent.x||0)*fact,(parent.y||0)*fact);
+    ctx.lineTo(((n.x||0)+sway)*fact,(n.y||0)*fact);ctx.stroke();
+   }
+   for(const n of nodes){
+    ctx.beginPath();ctx.arc((n.x||0)*fact,(n.y||0)*fact,clamp((n.r||.15)*fact,1,6),0,Math.PI*2);
+    ctx.fillStyle='hsl('+(n.hue??hue)+',75%,69%)';ctx.fill();
+   }
+  }
+  ctx.restore();
+ }
+}
+function drawTraffic(){
+ if(!show.traffic||!frame?.v11)return;
+ for(const a of frame.v11.carriers||[]){
+  const p=coord(a.x,a.y);if(!inScreen(p,20))continue;
+  const sz=clamp(3+view.zoom*.65,4,10);
+  const city=(frame.sites||[]).find(c=>c.id===a.destination);
+  const heading=city?Math.atan2(city.y-a.y,city.x-a.x):0;
+  ctx.save();ctx.translate(p.x,p.y);ctx.rotate(heading);
+  ctx.fillStyle='#f6d393';ctx.strokeStyle='#513a1a';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(sz*1.35,0);ctx.lineTo(-sz*.9,-sz*.75);
+  ctx.lineTo(-sz*.42,0);ctx.lineTo(-sz*.9,sz*.75);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+ }
+}
+function drawDensity(){
+ // Density is not rendered as cloudy light. Only very sparse, local,
+ // non-glowing census boundaries indicate populations without visible bodies.
+ if(!frame?.density||view.zoom>1.8)return;
+ const dens=frame.density;
+ for(let y=0;y<24;y++)for(let x=0;x<36;x++){
+  const n=dens[x+y*36];if(n<4)continue;
+  const p=coord((x+.5)*W/36,(y+.5)*H/24);
+  if(!inScreen(p,20))continue;
+  const r=clamp(Math.log2(n)*.9,1,6);
+  ctx.fillStyle='rgba(236,226,173,.14)';
+  ctx.fillRect(p.x-r/2,p.y-r/2,r,r);
+ }
+}
+function paint(now){
+ lastPaint=now;
+ view.x+=(target.x-view.x)*.22;view.y+=(target.y-view.y)*.22;
+ view.zoom+=(target.zoom-view.zoom)*.24;clampCamera(view);
+ ctx.setTransform(size.dpr,0,0,size.dpr,0,0);
+ ctx.clearRect(0,0,size.w,size.h);
+ drawTerrain();drawDensity();drawRoads();
+ for(const c of (frame?.sites||[]).slice().sort((a,b)=>(a.assets?.length||0)-(b.assets?.length||0)))drawCity(c);
+ drawTraffic();drawCreatures(now);
+ requestAnimationFrame(paint);
+}
+function openCity(city){
+ if(!city)return;
+ selectedCity=city;selectedAgent=null;
+ send({type:'watchCity',id:city.id});
+ target.x=city.x;target.y=city.y;target.zoom=clamp(Math.max(4,10-(city.assets?.length||0)*.016),4,11);
+ cameraOverride=true;follow=false;cameraChanged();
+ $('inspector').classList.remove('hidden');
+ renderCityDetails(city,null);
+}
+function detailValue(k,v){const r=document.createElement('div');r.className='inspector-value';const name=document.createElement('span'),val=document.createElement('b');name.textContent=k;val.textContent=textSafe(v);r.append(name,val);return r;}
+function renderCityDetails(city,full){
+ const place=$('inspectorBody');place.replaceChildren();
+ const kicker=document.createElement('small');kicker.textContent='GEOGRAFISK BOSÄTTNING #'+city.id;place.append(kicker);
+ const h=document.createElement('h2');h.textContent=city.name;place.append(h);
+ const text=document.createElement('p');text.textContent=(city.assets?.length||0)+' färdigställda byggnader, '+(city.works?.length||0)+' aktiva byggprojekt. Alla objekt tillhör simulationens världstillstånd.';place.append(text);
+ const h3=document.createElement('h3');h3.textContent='STADENS FAKTISKA DATA';place.append(h3);
+ [['Samhälle',city.clanName],['Invånare (uppskattat)',fmt(city.population)],['Stadsnivå',city.level],['Bostäder',city.homes],['Gårdar',city.farms],['Verkstäder',city.workshops],['Forskningshus',city.library],['Lokalt material',Number(city.inventory?.material||0).toFixed(1)],['Byggprojekt',city.works?.length||0]].forEach(([k,v])=>place.append(detailValue(k,v)));
+ const bykind={};for(const a of city.assets||[])bykind[a.kind]=(bykind[a.kind]||0)+1;
+ const types=document.createElement('h3');types.textContent='BYGGNADER I STADEN';place.append(types);
+ for(const [key,val] of Object.entries(bykind).sort((a,b)=>b[1]-a[1]))place.append(detailValue(key,val));
+ if(full?.activity?.length){
+  const title=document.createElement('h3');title.textContent='VERKLIGA HÄNDELSER';place.append(title);
+  for(const ev of full.activity.slice(0,9)){
+   const p=document.createElement('p');p.textContent='T+'+ev.step+' · '+ev.text;place.append(p);
+  }
+ }
+ const btn=document.createElement('button');btn.className='detail-button';btn.textContent='◎ CENTRERA STADEN';btn.onclick=()=>{target.x=city.x;target.y=city.y;target.zoom=7;cameraChanged()};place.append(btn);
+}
+function inspectAt(px,py){
+ const world=unproject(px,py);const maxDist=clamp(10/view.zoom,1.0,7);
+ const sites=frame?.sites||[];
+ const found=sites.map(c=>({city:c,dist:Math.hypot(c.x-world.x,c.y-world.y)})).filter(c=>c.dist<maxDist).sort((a,b)=>a.dist-b.dist)[0];
+ if(found){openCity(found.city);return}
+ const near=[...sampleMap.values()].map(a=>({a,dist:Math.hypot(a.x-world.x,a.y-world.y)}))
+  .filter(a=>a.dist<maxDist*.55).sort((a,b)=>a.dist-b.dist)[0];
+ if(near){
+  selectedAgent=near.a.data.id;send({type:'inspectOrganism',id:selectedAgent});
+  $('inspector').classList.remove('hidden');
+ }
+}
+function drawPhenotype(body){
+ const cvs=document.createElement('canvas');cvs.className='dna';cvs.width=340;cvs.height=160;
+ const c=cvs.getContext('2d'),nodes=body?.nodes||[];if(!nodes.length)return cvs;
+ const max=Math.max(1,...nodes.map(n=>Math.hypot(n.x||0,n.y||0)+(n.r||0))),f=66/max;
+ c.translate(cvs.width/2,cvs.height/2);c.strokeStyle='#b9d1c1';c.lineCap='round';
+ for(let i=1;i<nodes.length;i++){
+  const n=nodes[i],parent=nodes[n.parent]||nodes[0];c.lineWidth=Math.max(1,(n.r||.1)*f);
+  c.beginPath();c.moveTo(parent.x*f,parent.y*f);c.lineTo(n.x*f,n.y*f);c.stroke();
+ }
+ for(const n of nodes){c.fillStyle='hsl('+(n.hue||body.color||160)+',64%,69%)';
+  c.beginPath();c.arc(n.x*f,n.y*f,Math.max(1,(n.r||.1)*f),0,Math.PI*2);c.fill()}
+ return cvs;
+}
+function showOrganism(agent){
+ if(!agent)return;
+ const out=$('inspectorBody');out.replaceChildren();
+ const tag=document.createElement('small');tag.textContent='INDIVID · GEN '+agent.gen;out.append(tag);
+ const h=document.createElement('h2');h.textContent='Organism #'+agent.id;out.append(h);
+ out.append(drawPhenotype(agent.body));
+ const em=agent.emergence||{};
+ const rows=[['Biologisk art',em.speciesId||'—'],['Släktlinje',agent.lineage],['Genetiska moduler',agent.genome?.development?.length||0],['Segment',agent.body?.segments],['Sensorer',agent.body?.eyes],['Rörelseorgan',agent.body?.appendages],['Aktuellt mål',em.cognition?.goal||'—'],['Samhällsroll',agent.agency?.role??'—'],['Energi',Number(agent.fitness||0).toFixed(2)]];
+ for(const [k,v] of rows)out.append(detailValue(k,v));
+ const title=document.createElement('h3');title.textContent='INDIVIDUELL HISTORIA';out.append(title);
+ for(const entry of (em.episodes||[]).slice(-8).reverse()){
+  const p=document.createElement('p');p.textContent='T+'+entry.step+' · '+entry.kind;out.append(p);
+ }
+}
+function renderSpecies(item){
+ if(!item)return;
+ const out=$('inspectorBody');out.replaceChildren();
+ const tag=document.createElement('small');tag.textContent='BIOLOGISKT SLÄKTTRÄD';out.append(tag);
+ const h=document.createElement('h2');h.textContent='Art #'+item.id;out.append(h);
+ out.append(drawPhenotype(item.phenotype));
+ [['Individer',fmt(item.count)],['Grundare','#'+item.founder],['Ursprung',item.created],['Föräldraart',item.parent||'—'],['Antal genetiska moduler',item.genome?.development?.length||0],['Släkthistoria',(item.ancestry||[]).join(' → ')]].forEach(([k,v])=>out.append(detailValue(k,v)));
+ for(const a of item.individuals||[]){
+  const btn=document.createElement('button');btn.className='detail-button';btn.textContent='FÖLJ INDIVID #'+a.id;
+  btn.onclick=()=>{target.x=a.x;target.y=a.y;target.zoom=12;cameraChanged();send({type:'inspectOrganism',id:a.id})};
+  out.append(btn);
+ }
+ $('inspector').classList.remove('hidden');
+}
+function updatePanel(){
+ if(!frame)return;
+ const m=frame.metrics||{},e=m.emergence||{};
+ const pairs=[['mPopulation',m.count],['mSpecies',e.species],['mCities',m.cities],['mBuildings',m.social?.constructed??m.buildings],['mShipments',e.delivered],['eTransit',e.inTransit],['eDeliveries',e.delivered],['eMaterials',e.materialsMoved],['eRoads',e.roads]];
+ for(const [k,v] of pairs)$(k).textContent=fmt(v);
+ $('tickLabel').textContent='STEG '+fmt(m.ticks);
+ $('runState').textContent=paused?'PAUSAD':'SIMULERAR';
+ const sites=(frame.sites||[]).slice().sort((a,b)=>(b.assets?.length||0)-(a.assets?.length||0));
+ const featured=sites[0],out=$('featuredCity');out.replaceChildren();
+ if(featured){
+  const title=document.createElement('h3');title.textContent=featured.name;out.append(title);
+  const p=document.createElement('p');p.textContent=featured.clanName+' · '+fmt(featured.population)+' invånare · '+(featured.assets?.length||0)+' färdiga byggnader · '+(featured.works?.length||0)+' pågående projekt';out.append(p);
+  const b=document.createElement('button');b.textContent='UTFORSKA STADEN ↗';b.onclick=()=>openCity(featured);out.append(b);
+  $('areaTitle').textContent=featured.name+' · en civilisation växer';
+  $('areaSubtitle').textContent=featured.clanName+' · '+(featured.assets?.length||0)+' byggnader · verkliga transportflöden';
+ }else{out.textContent='Världen håller på att utveckla sina första samhällen.';}
+ function feedTo(root,entries){
+  const box=$(root);box.replaceChildren();
+  for(const e of entries){
+   const div=document.createElement('div');div.className='feed-entry';
+   const small=document.createElement('time');small.textContent='T+'+fmt(e.step??e.tick);
+   div.append(small,document.createTextNode(e.text||e.description||e.type||'Världshändelse'));
+   box.append(div);
+  }
+  if(!entries.length)box.textContent='Inga händelser ännu.';
+ }
+ const ev=(frame.v11?.events||[]).slice().reverse();
+ feedTo('overviewEvents',ev.slice(0,5));
+ feedTo('historyFeed',ev.concat(frame.events||[]).slice(0,70));
+ const list=$('cityList');list.replaceChildren();
+ for(const s of sites.slice(0,90)){
+  const c=document.createElement('article');c.className='object-card';
+  const tag=document.createElement('div');tag.className='kicker';tag.textContent=s.clanName+' / NIVÅ '+s.level;
+  const h=document.createElement('h3');h.textContent=s.name;const p=document.createElement('p');p.textContent=(s.assets?.length||0)+' byggnader · '+(s.works?.length||0)+' aktiva projekt';
+  const b=document.createElement('button');b.textContent='UTFORSKA ↗';b.onclick=()=>openCity(s);c.append(tag,h,p,b);list.append(c);
+ }
+ const speciesBox=$('speciesList');speciesBox.replaceChildren();
+ for(const sp of (frame.v11?.speciesPreview||[]).slice().reverse()){
+  const c=document.createElement('article');c.className='object-card';
+  const tag=document.createElement('div');tag.className='kicker';tag.textContent='BIOLOGISK SLÄKTLINJE';
+  const h=document.createElement('h3');h.textContent='Art #'+sp.id;
+  const p=document.createElement('p');p.textContent=fmt(sp.count)+' organismer · grundare #'+sp.founder;
+  const b=document.createElement('button');b.textContent='UNDERSÖK DNA ↗';b.onclick=()=>send({type:'inspectSpecies',id:sp.id});
+  c.append(tag,h,p,b);speciesBox.append(c);
+ }
+ const eco=$('economyBody');eco.replaceChildren();
+ for(const s of (frame.v11?.carriers||[]).slice(-30)){
+  const c=(frame.sites||[]).find(x=>x.id===s.destination);
+  const div=document.createElement('div');div.className='feed-entry';div.textContent='Individ #'+s.actor+' transporterar '+Number(s.amount||0).toFixed(1)+' material till '+(c?.name||'bosättning #'+s.destination);eco.append(div);
+ }
+ if(!eco.children.length)eco.textContent='För närvarande inga observerade transporter.';
+}
+function openPanel(p){
+ document.querySelectorAll('.viewtab').forEach(t=>t.classList.toggle('active',t.dataset.panel===p));
+ document.querySelectorAll('.pane').forEach(t=>t.classList.toggle('active',t.dataset.pane===p));
+ $('intel').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+function initWorker(supplied,restore){
+ worker?.terminate();worker=new Worker('./life-worker-v9.js');
+ seed=Number(supplied)>>>0||119073;sampleMap.clear();frame=null;geography=null;terrainCanvas=null;centered=false;
+ selectedCity=null;selectedAgent=null;cameraOverride=false;follow=false;paused=false;
+ $('seedInput').value=seed;$('seedLabel').textContent='FRÖ '+seed;
+ $('inspector').classList.add('hidden');
+ worker.onerror=e=>{announce('Kunde inte starta simulationsmotorn.');$('runState').textContent='MOTORFEL';};
+ worker.onmessage=e=>{
+  const msg=e.data||{};
+  if(msg.type==='ready'){$('runState').textContent='SIMULERAR';}
+  else if(msg.type==='world'){
+   geography=msg;generateTerrain();if(frame&&!centered)centerOnLife();
+  }
+  else if(msg.type==='frame'){
+   frame=msg;updateSpecimens(msg);
+   if(!centered&&geography){centerOnLife();}
+   if(follow&&(frame.sites||[]).length){
+    const focus=(frame.sites||[]).slice().sort((a,b)=>(b.assets?.length||0)-(a.assets?.length||0))[0];
+    target.x=focus.x;target.y=focus.y;clampCamera(target);
+   }
+   const t=performance.now();if(t-lastMetrics>750){lastMetrics=t;updatePanel();}
+  }
+  else if(msg.type==='societyDetail'&&selectedCity&&msg.data?.id===selectedCity.id){
+   renderCityDetails(selectedCity,msg.data);
+  }
+  else if(msg.type==='speciesDetail'){renderSpecies(msg.data);}
+  else if(msg.type==='organismDetail'){showOrganism(msg.agent);$('inspector').classList.remove('hidden');}
+  else if(msg.type==='checkpoint'){
+   try{
+    const blob=new Blob([JSON.stringify(msg.data)],{type:'application/json'});
+    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;
+    a.download='KOSMOSSCAN-V12-'+seed+'.json';document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),4000);announce('Världen har exporterats.');
+   }catch(error){announce('Kunde inte exportera värld: '+error.message)}
+  }
+  else if(msg.type==='paused'){$('runState').textContent='PAUSAD';}
+  else if(msg.type==='error'){$('runState').textContent='MOTORFEL';announce('Motorn rapporterade fel: '+msg.message);console.error(msg.message);}
+ };
+ send(restore?{type:'restore',data:restore}:{type:'start',seed});
+}
+canvas.addEventListener('wheel',e=>{e.preventDefault();const rect=canvas.getBoundingClientRect();zoomAt(e.deltaY<0?1.22:.82,e.clientX-rect.left,e.clientY-rect.top)},{passive:false});
+canvas.addEventListener('pointerdown',e=>{dragging=true;moved=false;down={x:e.clientX,y:e.clientY};dragStart={...target};canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener('pointermove',e=>{
+ if(!dragging||!down)return;
+ const deltaX=e.clientX-down.x,deltaY=e.clientY-down.y;
+ if(Math.abs(deltaX)+Math.abs(deltaY)>6)moved=true;
+ const v=viewRect();target.x=dragStart.x-deltaX/size.w*v.w;target.y=dragStart.y-deltaY/size.h*v.h;
+ cameraOverride=true;follow=false;clampCamera(target);
+});
+canvas.addEventListener('pointerup',e=>{
+ if(!dragging)return;dragging=false;
+ if(!moved){const rect=canvas.getBoundingClientRect();inspectAt(e.clientX-rect.left,e.clientY-rect.top);}
+ else cameraChanged();
+});
+canvas.addEventListener('pointercancel',()=>dragging=false);
+$('zoomIn').onclick=()=>zoomAt(1.35);$('zoomOut').onclick=()=>zoomAt(.74);
+$('centerBtn').onclick=()=>centerOnLife();
+$('followBtn').onclick=()=>{follow=!follow;cameraOverride=!follow;announce(follow?'Följer största aktiva bosättningen.':'Fri kamerastyrning aktiverad.');if(follow)centerOnLife()};
+$('layersBtn').onclick=()=>$('layersPanel').classList.toggle('hidden');
+for(const [id,k] of [['layerBuildings','buildings'],['layerRoads','roads'],['layerLife','life'],['layerTraffic','traffic'],['layerLabels','labels']]){
+ $(id).onchange=e=>show[k]=e.target.checked;
+}
+document.querySelectorAll('.viewtab').forEach(b=>b.onclick=()=>openPanel(b.dataset.panel));
+$('closeInspector').onclick=()=>$('inspector').classList.add('hidden');
+$('pauseBtn').onclick=()=>{paused=!paused;send({type:paused?'pause':'resume'});$('pauseBtn').textContent=paused?'▶ FORTSÄTT':'Ⅱ PAUSA'};
+$('speedBtn').onclick=()=>{fast=!fast;send({type:'setSpeed',fast});$('speedBtn').textContent=fast?'▶ NORMAL':'▶▶ ×4';announce(fast?'Samhällsarbetet accelereras ×4.':'Normal samhällshastighet.')};
+$('newBtn').onclick=()=>{initWorker($('seedInput').value||Math.floor(Math.random()*4294967295));announce('Ett nytt universum har startats.')};
+$('saveBtn').onclick=()=>send({type:'checkpoint'});
+$('loadBtn').onclick=()=>$('loadFile').click();
+$('loadFile').onchange=async e=>{
+ const file=e.target.files?.[0];if(!file)return;
+ try{const data=JSON.parse(await file.text());initWorker(data.seed||119073,data);announce('Tidigare universum laddas.')}
+ catch(error){announce('Sparfilen gick inte att läsa: '+error.message)}
+ e.target.value='';
+};
+resize();requestAnimationFrame(paint);initWorker(Number($('seedInput').value)); 
+})();
