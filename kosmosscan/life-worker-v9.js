@@ -675,6 +675,7 @@ function render(){
   ?(agents.length<650?75:Math.max(0,Math.round(45*(1-(agents.length-650)/650))))
   :camera.zoom<2.5?68:camera.zoom<5?82:camera.zoom<9?92:104;
  let inView=0;
+ const trophicCensus={producer:0,grazer:0,predator:0,omnivore:0,symbiont:0,unclassified:0};
  const heap=[];
  const rank=id=>{let h=id>>>0;h=Math.imul(h^(h>>>16),0x7feb352d);
    h=Math.imul(h^(h>>>15),0x846ca68b);return(h^(h>>>16))>>>0;};
@@ -700,6 +701,8 @@ function render(){
   const a=agents[i],gx=clamp(Math.floor(a.x/W*densityX),0,densityX-1);
   const gy=clamp(Math.floor(a.y/H*densityY),0,densityY-1);
   density[gx+gy*densityX]++;
+  const role=a.trophic||'unclassified';
+  trophicCensus[role]=(trophicCensus[role]||0)+1;
   if(a.x<left||a.x>right||a.y<top||a.y>bottom)continue;
   inView++;keep(a,rank(a.id));
  }
@@ -788,7 +791,10 @@ function render(){
  // Small birth history, no need to transmit or paint the full individual list.
  birthMarks=birthMarks.filter(b=>clock-b.at<4200);
  postMessage({type:'frame',metrics:{...metrics(),inView,displayed:creatures.length,
-   births:sexualBirths+clonalBirths},camera:{...camera},
+   births:sexualBirths+clonalBirths,
+   ecology:{census:trophicCensus,interactions:trophicInteractions,
+    predation:predationInteractions,symbiosis:mutualisticInteractions,
+    viabilitySelections}},camera:{...camera},
   focus:focusAgent?{id:focusAgent.id,x:focusAgent.x,y:focusAgent.y,
    heading:focusAgent.angle,energy:focusAgent.energy,goal:focusAgent.cognition?.goal}:null,
   creatures,births:birthMarks.slice(-25),density,densitySize:[densityX,densityY],sample,sites:summaries,districts,paths,craft,v11,v12,
