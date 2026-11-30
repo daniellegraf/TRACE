@@ -147,7 +147,7 @@ function generateTerrain(){
  // V14: interpolate the REAL four neighboring habitat cells so the
  // previously rectangular biome borders flow as continuous coastlines and
  // forests. No fictitious climate layers or simulated resources are added.
- const base=new Uint8Array(SIZE*3);
+ const base=new Uint8Array(W*H*3);
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
   const j=x+y*W,col=earthColor(terrain[j],water[j],temp[j],j,x,y);
   base[j*3]=col[0];base[j*3+1]=col[1];base[j*3+2]=col[2];
