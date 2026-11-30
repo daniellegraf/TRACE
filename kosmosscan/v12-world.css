@@ -136,3 +136,12 @@
  .playback button{padding:9px 10px;font-size:10px}
  .playback .speed-actual{flex-basis:100%;padding:5px 8px;border:0;background:transparent}
 }
+
+
+/* Compact eighth map button makes ×1000 accessible without scrolling. */
+.map-toolbar #turboMapBtn{font:800 13px 'Space Mono',monospace;padding:0 12px}
+.map-toolbar #turboMapBtn.is-turbo{background:#dce7a8;color:#133126;border-color:#e4ffb6;box-shadow:0 0 0 1px #e0ffab55}
+@media(max-width:690px){
+ .map-toolbar #turboMapBtn{font-size:20px!important}
+ .map-toolbar #turboMapBtn.is-turbo{background:#dce7a8!important;color:#163528!important}
+}
