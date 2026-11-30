@@ -7,7 +7,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
 const win={};
-const scope=vm.createContext({window:win,console,Uint8Array,Float32Array,
+const scope=vm.createContext({window:win,self:win,console,Uint8Array,Float32Array,
  Uint8ClampedArray,Math,ImageData:undefined,
  setTimeout:()=>1});
 vm.runInContext(fs.readFileSync(path.join(root,'v15-terrain.js'),'utf8'),scope,
