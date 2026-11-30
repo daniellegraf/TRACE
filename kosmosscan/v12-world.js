@@ -144,13 +144,31 @@ function generateTerrain(){
  const out=off.getContext('2d',{alpha:false});
  const pixel=out.createImageData(W*6,H*6);
  const terrain=geography.terrain,water=geography.water,temp=geography.temperature;
- // Neighbor-aware microtexture: stable, crisp terrain, no gradient fog.
+ // V14: interpolate the REAL four neighboring habitat cells so the
+ // previously rectangular biome borders flow as continuous coastlines and
+ // forests. No fictitious climate layers or simulated resources are added.
+ const base=new Uint8Array(SIZE*3);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const j=x+y*W,col=earthColor(terrain[j],water[j],temp[j],j,x,y);
+  base[j*3]=col[0];base[j*3+1]=col[1];base[j*3+2]=col[2];
+ }
+ const blend=t=>t*t*(3-2*t);
  for(let y=0;y<H*6;y++)for(let x=0;x<W*6;x++){
-  const gx=Math.floor(x/6),gy=Math.floor(y/6),j=gx+gy*W;
-  const type=terrain[j],wet=water[j],tp=temp[j],c=earthColor(type,wet,tp,j,gx,gy);
-  const texture=(hash(x*1147+y*3307+seed)&255)/255;
-  const grain=(texture-.5)*9;
-  const k=4*(x+y*W*6);for(let z=0;z<3;z++)pixel.data[k+z]=clamp(c[z]+grain,0,255);
+  const wx=(x+.5)/6-.5,wy=(y+.5)/6-.5;
+  const gx=Math.floor(wx),gy=Math.floor(wy);
+  const fx=blend(wx-gx),fy=blend(wy-gy);
+  const x0=((gx%W)+W)%W,x1=(x0+1)%W;
+  const y0=((gy%H)+H)%H,y1=(y0+1)%H;
+  const p00=(x0+y0*W)*3,p10=(x1+y0*W)*3;
+  const p01=(x0+y1*W)*3,p11=(x1+y1*W)*3;
+  const noise=(hash(x*1147+y*3307+seed)&255)/255;
+  const filmGrain=(noise-.5)*6.5;
+  const k=4*(x+y*W*6);
+  for(let z=0;z<3;z++){
+   const north=base[p00+z]*(1-fx)+base[p10+z]*fx;
+   const south=base[p01+z]*(1-fx)+base[p11+z]*fx;
+   pixel.data[k+z]=clamp(north*(1-fy)+south*fy+filmGrain,0,255);
+  }
   pixel.data[k+3]=255;
  }
  out.putImageData(pixel,0,0);
