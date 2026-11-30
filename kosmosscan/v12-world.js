@@ -247,14 +247,26 @@ function drawCity(city){
   ctx.lineWidth=clamp(.7+view.zoom*.17,.7,2.1);
   ctx.beginPath();ctx.ellipse(center.x,center.y,Math.max(3,rr),Math.max(2,rr*.77),(city.style||0)*.12,0,Math.PI*2);ctx.fill();ctx.stroke();
  }
+ // These streets exist only after a real transport-construction project.
+ for(const road of city.localRoads||[]){
+  const a=coord(buildingLocation(city,{x:road.x1,y:road.y1}));
+  const b=coord(buildingLocation(city,{x:road.x2,y:road.y2}));
+  if(!inScreen(a,35)&&!inScreen(b,35))continue;
+  const lw=clamp(1.0+view.zoom*.23+Math.log2(1+(road.capacity||1))*.35,1.3,5);
+  ctx.strokeStyle='#34443a';ctx.lineWidth=lw+1.6;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+  ctx.strokeStyle=road.kind==='freight-lane'?'#d8bf93':
+   road.kind==='field-track'?'#bfb18c':'#d7cdb5';
+  ctx.lineWidth=lw;ctx.stroke();
+ }
  if(rr<10&&view.zoom<2.2){
-  // At world scale a settlement's icon is its actual completed building count.
-  const columns=Math.min(7,Math.max(1,Math.ceil(Math.sqrt(count))));
-  const rows=Math.ceil(count/columns),cell=clamp(2.2+view.zoom*.7,2,4.8);
-  for(let i=0;i<Math.min(45,count);i++){
-   const x=center.x+(i%columns-(columns-1)/2)*cell*1.35;
-   const y=center.y+(Math.floor(i/columns)-(rows-1)/2)*cell*1.18;
-   const a=assets[i];ctx.fillStyle=palette[a?.kind]||'#d1be9e';ctx.fillRect(x-cell*.48,y-cell*.5,cell,cell*.84);
+  // World-scale city silhouettes are the actual built structures, not random squares.
+  const bodyScale=clamp(2+view.zoom*.55,2,4.2);
+  const showing=assets.slice(-Math.min(26,assets.length));
+  for(const a of showing){
+   const point=buildingLocation(city,a),p=coord(point.x,point.y);
+   if(!inScreen(p,25))continue;
+   buildingDraw(city,a,p,bodyScale);
   }
  }else{
   const bodyScale=clamp(1.1+view.zoom*1.0,2,20);
@@ -280,7 +292,7 @@ function drawCity(city){
   const w=ctx.measureText(label).width+18;
   roundRect(center.x-w*.5,center.y-rr*.82-28,w,23,5,'#12272ce0','#99ab8860');
   ctx.fillStyle='#f1eddb';ctx.textAlign='center';ctx.fillText(label,center.x,center.y-rr*.82-12);
-  const level=assets.length>=50?'STAD':assets.length>=9?'BY':'BOSÄTTNING';
+  const level=count>=50?'STAD':count>=9?'BY':'BOSÄTTNING';
   ctx.font='700 9px "Space Mono",monospace';ctx.fillStyle='#cce8b3';
   ctx.fillText(level+' · '+count+' BYGGN.',center.x,center.y-rr*.82-36);
  }
@@ -412,7 +424,10 @@ function renderCityDetails(city,full){
  [['Samhälle',city.clanName],['Invånare (uppskattat)',fmt(city.population)],['Stadsnivå',city.level],['Bostäder',city.homes],['Gårdar',city.farms],['Verkstäder',city.workshops],['Forskningshus',city.library],['Lokalt material',Number(city.inventory?.material||0).toFixed(1)],
  ['Lokal föda',Number(city.inventory?.food||0).toFixed(1)],
  ['Marknadsform',city.market?.regime||'gemensam'],['Lagerregel: föda',Number(city.market?.reserveFood||0).toFixed(1)],
- ['Bokfört bytesvärde',Number(city.market?.ledger||0).toFixed(2)],['Byggprojekt',city.works?.length||0]].forEach(([k,v])=>place.append(detailValue(k,v)));
+ ['Bokfört bytesvärde',Number(city.market?.ledger||0).toFixed(2)],['Aktiva arbeten',city.jobs||0],['Byggprojekt',city.works?.length||0]].forEach(([k,v])=>place.append(detailValue(k,v)));
+ const zoning=document.createElement('h3');zoning.textContent='STADSDELAR OCH FUNKTION';place.append(zoning);
+ for(const [zone,n] of Object.entries(city.zones||{}).sort((a,b)=>b[1]-a[1]))
+  place.append(detailValue(zone,n+' byggda objekt'));
  const bykind={};for(const a of city.assets||[])bykind[a.kind]=(bykind[a.kind]||0)+1;
  const types=document.createElement('h3');types.textContent='BYGGNADER I STADEN';place.append(types);
  for(const [key,val] of Object.entries(bykind).sort((a,b)=>b[1]-a[1]))place.append(detailValue(key,val));
@@ -457,7 +472,8 @@ function showOrganism(agent){
  out.append(drawPhenotype(agent.body));
  const em=agent.emergence||{};
  const rows=[['Biologisk art',em.speciesId||'—'],
- ['Underartsgren',em.lineage?.at(-1)?.path||'—'],['Släktlinje',agent.lineage],['Genetiska moduler',agent.genome?.development?.length||0],['Segment',agent.body?.segments],['Sensorer',agent.body?.eyes],['Rörelseorgan',agent.body?.appendages],['Aktuellt mål',em.cognition?.goal||'—'],['Samhällsroll',agent.agency?.role??'—'],['Energi',Number(agent.fitness||0).toFixed(2)]];
+ ['Underartsgren',em.lineage?.at(-1)?.path||'—'],['Släktlinje',agent.lineage],['Genetiska moduler',agent.genome?.development?.length||0],['Segment',agent.body?.segments],['Sensorer',agent.body?.eyes],['Rörelseorgan',agent.body?.appendages],['Aktuellt mål',em.cognition?.goal||'—'],['Personlig egenskap',agent.agency?.role??'—'],
+ ['Arbetsroll',agent.agency?.profession||'—'],['Arbetsplats',agent.agency?.workplace||'—'],['Energi',Number(agent.fitness||0).toFixed(2)]];
  for(const [k,v] of rows)out.append(detailValue(k,v));
  const btn=document.createElement('button');btn.className='detail-button';
  btn.textContent=followAgentId===agent.id?'◎ SLUTA FÖLJA':'◎ FÖLJ DENNA INDIVID';
