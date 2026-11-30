@@ -453,6 +453,79 @@ function drawDensity(){
   ctx.fillRect(p.x-r/2,p.y-r/2,r,r);
  }
 }
+/* V14.1 PLANETARY LABEL LOD.
+ * A settlement does not become a 200px text banner just because 90 others
+ * exist nearby. Real sites stay in frame.sites and remain inspectable.
+ */
+function drawPlanetSettlements(visible,now){
+ if(!visible.length||!show.buildings)return;
+ const mobile=size.w<690,zoom=view.zoom;
+ const maximum=zoom<1.6?(mobile?8:17):(mobile?13:26);
+ const maxLabels=show.labels?(zoom<1.6?(mobile?4:10):(mobile?7:15)):0;
+ const sorted=visible.slice().sort((a,b)=>
+  (b.city.assetCount||0)-(a.city.assetCount||0)||a.city.id-b.city.id);
+ const chosen=[],small=[];
+ for(const point of sorted){
+  const count=point.city.assetCount||point.city.assets?.length||0;
+  if(count===0&&!point.city.works?.length){small.push(point);continue;}
+  const spriteSize=20+Math.sqrt(Math.max(1,count))*5;
+  let close=false;
+  for(const previous of chosen){
+   const spacing=clamp((spriteSize+previous.spriteSize)*.43,42,115);
+   if(Math.hypot(previous.x-point.x,previous.y-point.y)<spacing){
+    close=true;break;
+   }
+  }
+  if(chosen.length<maximum&&!close)
+   chosen.push({...point,spriteSize});
+  else small.push(point);
+ }
+ // Background micro-settlements are map signs for real locations; the full
+ // built footprint is retained in state and appears at closer zoom.
+ ctx.save();
+ for(const point of small.slice(0,800)){
+  if(point.x<0||point.x>size.w||point.y<0||point.y>size.h)continue;
+  const n=point.city.assetCount||0;
+  const radius=clamp(1.6+Math.sqrt(n)*.24,2,4.7);
+  ctx.beginPath();ctx.arc(point.x,point.y,radius,0,Math.PI*2);
+  ctx.fillStyle=n?'#edd39c9b':'#9db5a777';ctx.fill();
+  if(n>7){ctx.strokeStyle='#1b3d3abd';ctx.lineWidth=1;ctx.stroke();}
+ }
+ ctx.restore();
+ // Only a few strongest settlements get the detailed built atlas at x1.
+ // Nothing is removed from the simulated world or list of clickable cities.
+ for(const city of chosen){
+  window.KosmosPlanetV14.stamp(ctx,city.city,{x:city.x,y:city.y},
+    zoom,now,false);
+ }
+ // Labels are independently allocated with actual 2D collision testing.
+ // Sidebar, top toolbar and map-hint areas are reserved from consideration.
+ let placed=0;
+ const used=[];
+ ctx.save();
+ for(const city of chosen){
+  if(placed>=maxLabels)break;
+  const count=city.city.assetCount||0;
+  if(count<1)continue;
+  const label=city.city.name+' · '+count;
+  ctx.font='700 '+(mobile?'10':'11')+'px "DM Sans",sans-serif';
+  const w=Math.min(size.w-18,ctx.measureText(label).width+18),h=22;
+  const px=clamp(city.x-w/2,9,size.w-w-9);
+  const spriteHeight=city.spriteSize*Math.pow(zoom,.54)*.81;
+  const py=city.y-spriteHeight*.52-h-7;
+  const box={x:px,y:py,w,h};
+  if(py< (mobile?103:60) || py>size.h-47)continue;
+  if(mobile&&box.x<205&&py<128)continue;
+  if(used.some(r=>box.x<r.x+r.w+8&&box.x+box.w+8>r.x&&
+    box.y<r.y+r.h+8&&box.y+box.h+8>r.y))continue;
+  used.push(box);placed++;
+  roundRect(px,py,w,h,5,'#0d2525ed','#9ab99ca6');
+  ctx.fillStyle='#f8efd9';ctx.textBaseline='middle';ctx.textAlign='center';
+  ctx.fillText(label,px+w/2,py+h/2+.5);
+ }
+ ctx.restore();
+}
+
 function paint(now){
  // Never run an unbounded 60 FPS canvas loop when map labels and geometry
  // require tens of thousands of paths. Dynamic 22–40 FPS cap is deliberate.
@@ -476,13 +549,23 @@ function paint(now){
  const left=coord(0,0).x;
  const minTile=view.zoom<1.6?Math.max(-3,Math.floor(-left/bw)):0;
  const maxTile=view.zoom<1.6?Math.min(3,Math.ceil((size.w-left)/bw)-1):0;
+ const isPlanet=view.zoom<=2.4&&!!window.KosmosPlanetV14;
+ const worldSites=[];
  for(let shift=minTile;shift<=maxTile;shift++){
   ctx.save();ctx.translate(shift*bw,0);
   drawRoads();drawCooperation();
-  for(const city of ordered)drawCity(city);
-  drawTraffic();
-  ctx.restore();
+  if(isPlanet){
+   for(const city of ordered){
+    const p=coord(city.x,city.y),x=p.x+shift*bw;
+    if(x < -100||x > size.w+100||p.y < -100||p.y > size.h+100)continue;
+    worldSites.push({city,x,y:p.y});
+   }
+  }else{
+   for(const city of ordered)drawCity(city);
+  }
+  drawTraffic();ctx.restore();
  }
+ if(isPlanet)drawPlanetSettlements(worldSites,now);
  drawCreatures(now);
  }catch(error){
   if(renderErrors++<4)console.error('KOSMOSSCAN map render:',error);
