@@ -6,7 +6,7 @@
 'use strict';
 importScripts('./life-genetics-v7.js','./life-technology-v7.js','./life-society-v9.js','./life-taxonomy-v12.js','./life-emergence-v11.js','./life-economy-v12.js');
 const G7=V7Genetics.create(rand),T7=V7Technology.create(rand),S9=V9Society.create(rand),E11=V11Emergence.create(rand,G7,V12Taxonomy),E12=V12Economy.create(rand);
-const V7_VERSION='12.0.0';
+const V7_VERSION='13.0.0';
 let v11Context=null;
 let rateFactor=1,biologyFactor=1,mutationEnabled=true,learningEnabled=true,cultureEnabled=true;
 let biologicalCycles=0,sexualBirths=0,clonalBirths=0,lineageBranches=0,bodyComplexity=1;
@@ -19,6 +19,7 @@ let camera={x:140,y:65,zoom:4},birthMarks=[],culturesFounded=0,architectureEvent
 let selectedSociety=0;
 
 const W=180,H=112,SIZE=W*H,TAU=Math.PI*2;
+let followedOrganism=0;
 temperature=new Float32Array(SIZE);water=new Float32Array(SIZE);sunlight=new Float32Array(SIZE);
 const SYL=['ka','ri','ve','nu','sha','to','mi','la','zor','el','ai','um','ith','ra','vo','sen','ki','dra','no','ul','yx','en','ta','or'];
 const WORDS=['vi','kunskap','föda','bygga','plats','samarbete','ljus','rörelse','energi','material','himmel','minne','tid','förändring','signal','handel','fara','verktyg','vatten','väg','forska','färdas','bevara','lära'];
@@ -131,7 +132,7 @@ function setup(newSeed){
  rewardImprovement=0;learningTrials=0;lastBenchmark=null;signalsShared=0;signalSuccess=0;
  ancestry=[];saves=0;environmentChanges=0;benchmarks={trained:0,control:0,improvement:0};biologicalCycles=0;dynamicCycle=0;
  failedPrototypes=0;failedExperiments=[];
- camera={x:140,y:65,zoom:4};birthMarks=[];culturesFounded=0;architectureEvents=0;bodyEvents=0;
+ camera={x:140,y:65,zoom:4};followedOrganism=0;birthMarks=[];culturesFounded=0;architectureEvents=0;bodyEvents=0;
  selectedSociety=0;S9.reset();E11.restore(null,{agents:[],step:0});E12.restore(null);
  nextAgent=new Int32Array(512);occupancy.fill(-1);nutrition.fill(0);signal.fill(0);
  teaching=0;skillsFound=0;transmissions=0;sentences=0;innovations=0;buildings=0;roadCount=0;
@@ -637,8 +638,8 @@ function render(){
  const left=camera.x-viewW*.5,right=camera.x+viewW*.5;
  const top=camera.y-viewH*.5,bottom=camera.y+viewH*.5;
  const cap=camera.zoom<1.45
-  ?(agents.length<650?110:Math.max(0,Math.round(80*(1-(agents.length-650)/650))))
-  :camera.zoom<2.5?105:camera.zoom<5?132:164;
+  ?(agents.length<650?75:Math.max(0,Math.round(45*(1-(agents.length-650)/650))))
+  :camera.zoom<2.5?68:camera.zoom<5?82:camera.zoom<9?92:104;
  let inView=0;
  const heap=[];
  const rank=id=>{let h=id>>>0;h=Math.imul(h^(h>>>16),0x7feb352d);
@@ -669,13 +670,16 @@ function render(){
   inView++;keep(a,rank(a.id));
  }
  const visible=heap.map(o=>o.a).sort((a,b)=>a.id-b.id);
+ const focusAgent=followedOrganism?agents[followedOrganism-1]:null;
+ if(focusAgent&&!visible.some(a=>a.id===focusAgent.id))visible.push(focusAgent);
  const creatures=visible.map(a=>{
   const morph=G7.phenotype(a.g.bio,a.maturity),personality=S9.agent(a);
   return{id:a.id,x:a.x,y:a.y,heading:a.angle,gen:a.gen,clan:a.clan,
    name:personality.name,goal:personality.goal,temperament:personality.temperament,
    color:morph.color,segments:morph.segments,eyes:morph.eyes,
    limbs:morph.appendages,energy:a.energy,geneticParts:morph.geneticComplexity,
-   maturity:a.maturity,nodes:morph.nodes.slice(0,camera.zoom<2?28:60)};
+   maturity:a.maturity,trophic:a.trophic,locomotion:a.locomotion,
+   nodes:morph.nodes.slice(0,camera.zoom<2?16:camera.zoom<6?38:70)};
  });
  const sampleCount=Math.min(agents.length,640),sample=new Uint8Array(sampleCount*4);
  for(let k=0;k<sampleCount;k++){
@@ -749,6 +753,8 @@ function render(){
  birthMarks=birthMarks.filter(b=>clock-b.at<4200);
  postMessage({type:'frame',metrics:{...metrics(),inView,displayed:creatures.length,
    births:sexualBirths+clonalBirths},camera:{...camera},
+  focus:focusAgent?{id:focusAgent.id,x:focusAgent.x,y:focusAgent.y,
+   heading:focusAgent.angle,energy:focusAgent.energy,goal:focusAgent.cognition?.goal}:null,
   creatures,births:birthMarks.slice(-25),density,densitySize:[densityX,densityY],sample,sites:summaries,districts,paths,craft,v11,v12,
   spotlight:liveSociety(selectedSociety?cities[selectedSociety-1]:
    (cities.length?cities.reduce((best,c)=>((c.assets?.length||0)>(best.assets?.length||0)?c:best)):null)),
@@ -775,7 +781,7 @@ function saveSnapshot(){
  };
 }
 function restoreSnapshot(s){
- if(!s||(s.version!==V7_VERSION&&s.version!=='11.0.0'&&s.version!=='9.0.0'&&s.version!=='8.0.0'&&s.version!=='7.0.0')||!Array.isArray(s.agents)||!Array.isArray(s.clans))
+ if(!s||(s.version!==V7_VERSION&&s.version!=='12.0.0'&&s.version!=='11.0.0'&&s.version!=='9.0.0'&&s.version!=='8.0.0'&&s.version!=='7.0.0')||!Array.isArray(s.agents)||!Array.isArray(s.clans))
   throw Error('Ogiltig sparfil eller fel version av livsmotorn.');
  const names=['seed','rng','id','step','clock','agents','clans','cities','messages','inventions',
   'milestones','flights','ancestry','nutrition','signal','terrain','temperature','water',
@@ -807,7 +813,7 @@ function restoreSnapshot(s){
  environmentChanges=s.environmentChanges;extraPlanetary=s.extraPlanetary;
  biologicalCycles=s.biologicalCycles;saves=s.saves;
  selectedSociety=s.selectedSociety||0;S9.restore(s.societyState);
- camera=s.camera||{x:140,y:65,zoom:4};birthMarks=s.birthMarks||[];
+ camera=s.camera||{x:140,y:65,zoom:4};followedOrganism=0;birthMarks=s.birthMarks||[];
  culturesFounded=s.culturesFounded||0;architectureEvents=s.architectureEvents||0;bodyEvents=s.bodyEvents||0;
  failedPrototypes=s.failedPrototypes||0;failedExperiments=s.failedExperiments||[];
  last=0;lastFrame=0;lastStats=0;lastRateAt=0;updateWindow=0;
@@ -903,10 +909,14 @@ onmessage=event=>{
   }catch(e){postMessage({type:'error',message:'Återställning misslyckades: '+e.message});}
  }else if(m.type==='integrity'){
   postMessage({type:'integrity',result:integrity()});
+ }else if(m.type==='followOrganism'){
+  const requested=(+m.id)||0;
+  followedOrganism=requested>0&&requested<=agents.length?requested:0;
+  postMessage({type:'following',id:followedOrganism});
  }else if(m.type==='camera'){
   const v=m.view||{};
   camera={x:clamp(+v.x||0,0,W),y:clamp(+v.y||0,0,H),zoom:clamp(+v.zoom||4,1,14)};
-  render();
+  // Do not block on a synchronous full worker render for every camera event.
  }else if(m.type==='watchCity'){
   selectedSociety=+m.id||0;
   const data=selectedSociety?liveSociety(cities[selectedSociety-1]):null;
