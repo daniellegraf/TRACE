@@ -217,6 +217,23 @@ function drawRoads(){
   ctx.restore();
  }
 }
+function drawCooperation(){
+ if(!frame?.civic?.links||view.zoom>3.2)return;
+ const places=new Map((frame.sites||[]).map(c=>[c.id,c]));
+ ctx.save();
+ for(const edge of frame.civic.links){
+  const a=places.get(edge.from),b=places.get(edge.to);
+  if(!a||!b||!edge.trades)continue;
+  const p=coord(a.x,a.y),q=coord(b.x,b.y);
+  if(!inScreen(p,90)&&!inScreen(q,90))continue;
+  const strength=Math.min(1,Math.log2(1+edge.trades)/6);
+  ctx.strokeStyle='rgba(153,232,189,'+(0.20+strength*.38)+')';
+  ctx.lineWidth=1+strength*2;
+  ctx.setLineDash([6,7]);
+  ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();
+ }
+ ctx.setLineDash([]);ctx.restore();
+}
 function buildingLocation(city,asset){
  const n=city.assetCount||city.assets?.length||1;
  const r=Math.min(13,2.4+Math.sqrt(n)*.39);
@@ -434,7 +451,7 @@ function paint(now){
  const maxTile=view.zoom<1.6?Math.min(3,Math.ceil((size.w-left)/bw)-1):0;
  for(let shift=minTile;shift<=maxTile;shift++){
   ctx.save();ctx.translate(shift*bw,0);
-  drawRoads();
+  drawRoads();drawCooperation();
   for(const city of ordered)drawCity(city);
   drawTraffic();
   ctx.restore();
@@ -491,6 +508,16 @@ function renderCityDetails(city,full){
   for(const ev of full.recent.slice(0,9)){
    const p=document.createElement('p');p.textContent='T+'+ev.step+' · '+ev.text;place.append(p);
   }
+ }
+ if(full?.civic){
+  const topic=document.createElement('h3');topic.textContent='VERKLIGA ORGANISATIONER OCH SAMARBETEN';
+  place.append(topic);
+  for(const org of full.civic.institutions||[])
+   place.append(detailValue(org.type+' · #'+org.id,
+    org.memberIds.length+' medlemmar · '+org.workCount+' arbetsmoment · '+(org.facilities?.length||1)+' byggnader'));
+  for(const edge of (full.civic.partnerships||[]).slice(-12))
+   place.append(detailValue('Samarbete med stad #'+(edge.from===city.id?edge.to:edge.from),
+    edge.trades+' genomförda leveranser'));
  }
  const btn=document.createElement('button');btn.className='detail-button';btn.textContent='◎ CENTRERA STADEN';btn.onclick=()=>{target.x=city.x;target.y=city.y;target.zoom=7;cameraChanged()};place.append(btn);
 }
@@ -775,6 +802,39 @@ function updatePanel(){
    const button=document.createElement('button');button.className='detail-button';
    button.textContent='UTFORSKA LIVET ↗';button.onclick=()=>send({type:'inspectOrganism',id:item.actor});
    box.append(time,content,button);lives.append(box);
+  }
+ }
+ const civic=frame.civic||{};
+ $('civicInstitutions').textContent=fmt(civic.totalInstitutions||0);
+ $('civicWork').textContent=fmt(civic.institutionalActions||0);
+ $('civicLinks').textContent=fmt(civic.partnerships||0);
+ $('civicTrades').textContent=fmt(civic.completedTrades||0);
+ const civicList=$('civicList');civicList.replaceChildren();
+ const partnerships=$('partnershipList');partnerships.replaceChildren();
+ if(activePane==='civilizations'){
+  const byCity=new Map((frame.sites||[]).map(s=>[s.id,s]));
+  for(const org of (civic.institutions||[]).slice().reverse()){
+   const place=byCity.get(org.cityId);
+   const item=document.createElement('article');item.className='object-card';
+   const kind=document.createElement('div');kind.className='kicker';
+   kind.textContent='VERKLIG INSTITUTION #'+org.id;
+   const title=document.createElement('h3');title.textContent=org.type;
+   const description=document.createElement('p');description.textContent=
+    (place?.name||'Stad #'+org.cityId)+' · '+org.members+' medlemmar · '+
+    org.workCount+' utförda arbetsuppgifter · '+(org.facilities||1)+' byggnader';
+   const select=document.createElement('button');select.textContent='UTFORSKA ↗';
+   select.onclick=()=>place&&openCity(place);
+   item.append(kind,title,description,select);civicList.append(item);
+  }
+  for(const link of (civic.links||[]).slice().reverse()){
+   const a=byCity.get(link.from),b=byCity.get(link.to);
+   const row=document.createElement('div');row.className='feed-entry';
+   const title=document.createElement('time');title.textContent=
+    'VERKLIGT SAMARBETE · STEG '+fmt(link.first)+'–'+fmt(link.last);
+   const desc=document.createElement('p');desc.textContent=
+    (a?.name||'Stad #'+link.from)+' ↔ '+(b?.name||'Stad #'+link.to)+
+    ' · '+link.trades+' slutförda leveranser · '+Number(link.cargo).toFixed(1)+' fraktade enheter';
+   row.append(title,desc);partnerships.append(row);
   }
  }
  const eco=$('economyBody');eco.replaceChildren();
