@@ -10,6 +10,7 @@ const palette={dwelling:'#d6bb93',farm:'#90a66b',workshop:'#c6a37a',academy:'#b7
 const colors=['#325b53','#577c5c','#9c9b69','#746e52','#8a987e','#688f94'];
 let worker=null,frame=null,geography=null,terrainCanvas=null,paused=false,fast=false,seed=119073,active=false;
 let selectedCity=null,selectedAgent=null,followAgentId=0,detail=null,worldZoom=1;
+let activePane='overview';
 let view={x:90,y:56,zoom:1},target={x:90,y:56,zoom:1};
 let dragging=false,moved=false,down=null,dragStart=null,cameraOverride=false,follow=true;
 let show={buildings:true,roads:true,life:true,traffic:true,labels:true};
@@ -570,7 +571,7 @@ function updatePanel(){
  feedTo('overviewEvents',ev.concat((frame.v12?.events||[]).slice().reverse()).sort((a,b)=>b.step-a.step).slice(0,5));
  feedTo('historyFeed',ev.concat(frame.v12?.events||[],frame.events||[]).sort((a,b)=>(b.step??b.tick)-(a.step??a.tick)).slice(0,90));
  const list=$('cityList');list.replaceChildren();
- for(const s of sites.slice(0,90)){
+ for(const s of (activePane==='cities'?sites.slice(0,90):[])){
   const c=document.createElement('article');c.className='object-card';
   const tag=document.createElement('div');tag.className='kicker';tag.textContent=s.clanName+' / NIVÅ '+s.level;
   const h=document.createElement('h3');h.textContent=s.name;const p=document.createElement('p');p.textContent=(s.assetCount||s.assets?.length||0)+' byggnader · '+(s.works?.length||0)+' aktiva projekt';
@@ -599,7 +600,7 @@ function updatePanel(){
  }
  const speciesBox=$('speciesList');speciesBox.replaceChildren();
  const taxons=frame.v11?.taxonomy?.recent||[];
- for(const tx of taxons.slice().reverse()){
+ for(const tx of (activePane==='species'?taxons.slice().reverse():[])){
   const c=document.createElement('article');c.className='object-card';
   const tag=document.createElement('div');tag.className='kicker';tag.textContent='FAKTISK UNDERARTSGREN · DJUP '+tx.depth;
   const h=document.createElement('h3');h.textContent=tx.path;
@@ -607,7 +608,7 @@ function updatePanel(){
   const b=document.createElement('button');b.textContent='FÖLJ SLÄKTTRÄD ↗';b.onclick=()=>send({type:'inspectTaxon',id:tx.id});
   c.append(tag,portrait,h,p,b);speciesBox.append(c);
  }
- for(const sp of (frame.v11?.speciesPreview||[]).slice().reverse()){
+ for(const sp of (activePane==='species'?(frame.v11?.speciesPreview||[]).slice().reverse():[])){
   const c=document.createElement('article');c.className='object-card';
   const tag=document.createElement('div');tag.className='kicker';tag.textContent='BIOLOGISK SLÄKTLINJE';
   const h=document.createElement('h3');h.textContent='Art #'+sp.id;
@@ -623,7 +624,7 @@ function updatePanel(){
   c.append(tag,h,p,b);speciesBox.append(c);
  }
  const eco=$('economyBody');eco.replaceChildren();
- const tradeData=frame.v12||{};
+ const tradeData=activePane==='economy'?(frame.v12||{}):{};
  for(const o of (tradeData.carriers||[]).slice(-25).reverse()){
   const source=(frame.sites||[]).find(x=>x.id===o.from);
   const target=(frame.sites||[]).find(x=>x.id===o.to);
@@ -647,7 +648,7 @@ function updatePanel(){
     ', material '+Number(rule.materialMinimum||0).toFixed(1):'Marknadsstadga med verklig leveransplikt');
   eco.append(div);
  }
- for(const s of (frame.v11?.carriers||[]).slice(-15)){
+ for(const s of (activePane==='economy'?(frame.v11?.carriers||[]).slice(-15):[])){
   const c=(frame.sites||[]).find(x=>x.id===s.destination);
   const div=document.createElement('div');div.className='feed-entry';
   div.textContent='BYGGFRAKT · Individ #'+s.actor+' transporterar '+
@@ -657,9 +658,11 @@ function updatePanel(){
 
 }
 function openPanel(p){
+ activePane=p;
  document.querySelectorAll('.viewtab').forEach(t=>t.classList.toggle('active',t.dataset.panel===p));
  document.querySelectorAll('.pane').forEach(t=>t.classList.toggle('active',t.dataset.pane===p));
  $('intel').scrollIntoView({behavior:'smooth',block:'nearest'});
+ if(frame)updatePanel();
 }
 function initWorker(supplied,restore){
  worker?.terminate();worker=new Worker('./life-worker-v9.js');
