@@ -25,13 +25,15 @@ Tests use actual code in an isolated JavaScript engine, not a fully executed ext
 Seed 20261230, 1,000 iterations: 5,329 individual organisms, 433 major simulated species, 3,083 observed taxonomic nodes, 27 settlements, 33 built roads, 132 completed intercity trades.
 Seed 20261130, 1,000 iterations: 5,330 individual organisms, 512 major simulated species, 2,769 observed taxonomic nodes, 26 settlements, 32 built roads, 129 completed trades.
 No engine errors. Most roads have nonlinear terrain paths. All active trade shipments reference real organisms. The global debit/credit ledger balances.
+
+**Long-run seed 20261230:** After 1,951 steps, 10,305 individual organisms, **1,753 observed approximate genome-distance major species**, 6,457 realized taxonomic nodes, 56 settlements, 2,413 completed buildings, 78 constructed road objects, 385 completed intercity trades, and 3,600 construction deliveries. No reported engine errors; all active market shipments still referenced real courier IDs and trade credit balances were zero-sum. A reproducible long-run script is stored in tests/v12-biodiversity.cjs.
 A separate fixed-seed test confirmed deterministic repeats and camera-independent evolution.
 
 Persistence: a JSON checkpoint with 1,971 organisms restored correctly with typed Maps/Sets/arrays, then continued to 2,697 organisms without engine error.
 
 ## What remains
 - Fully open-ended ecologies, advanced neural topologies and comprehensive animal physiology.
-- A demonstrated 1,000-major-species biodiversity benchmark over long seeded runs; currently demonstrated diversity in hundreds of major simulated species and thousands of sublineages.
+- A multi-seed externally reproduced, biologically rigorous species benchmark. One long-run synthetic seed has now crossed 1,000 genome-distance major lineages, but this is not proof of biologically genuine reproductive-isolation species or reliable 1,000-species diversity for every seed.
 - Manufacturing of genuine functional vehicles and navigation along road graphs.
 - Full land ownership, precise parcel zoning, advanced district simulations, industrial supply chains and monetary institutions.
 - Advanced law-making and enforcement, diplomacy, political organization and richer market price discovery. Current implementation covers operational reserve rules and marketplace charters.
