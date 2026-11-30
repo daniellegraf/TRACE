@@ -56,7 +56,7 @@ const fakeCanvas={width:0,height:0,getContext(){
  putImageData(){},drawImage(){}};
 }};
 scope.document={createElement:()=>({...fakeCanvas})};
-const renderer=vm.runInContext('KosmosTerrainV15',scope);
+const renderer=win.KosmosTerrainV15;
 const instance=renderer.create(world,314);
 const project=(x,y)=>({x:x*3,y:y*3});
 const unproject=(x,y)=>({x:15+x/3,y:20+y/3});
