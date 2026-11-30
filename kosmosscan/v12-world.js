@@ -451,8 +451,15 @@ function inspectAt(px,py){
   $('inspector').classList.remove('hidden');
  }
 }
-function drawPhenotype(body){
- const cvs=document.createElement('canvas');cvs.className='dna';cvs.width=340;cvs.height=160;
+function drawPhenotype(body,identity=1){
+ const cvs=document.createElement('canvas');cvs.className='dna';cvs.width=340;cvs.height=180;
+ if(window.KosmosArtV13&&body?.nodes?.length){
+  window.KosmosArtV13.organism(cvs.getContext('2d'),
+    {id:identity,nodes:body.nodes,segments:body.segments,color:body.color,
+     maturity:1,heading:0,locomotion:body.locomotion||'walker',trophic:body.trophic},
+    {x:170,y:89},140,0,false);
+  return cvs;
+ }
  const c=cvs.getContext('2d'),nodes=body?.nodes||[];if(!nodes.length)return cvs;
  const max=Math.max(1,...nodes.map(n=>Math.hypot(n.x||0,n.y||0)+(n.r||0))),f=66/max;
  c.translate(cvs.width/2,cvs.height/2);c.strokeStyle='#b9d1c1';c.lineCap='round';
@@ -469,7 +476,7 @@ function showOrganism(agent){
  const out=$('inspectorBody');out.replaceChildren();
  const tag=document.createElement('small');tag.textContent='INDIVID · GEN '+agent.gen;out.append(tag);
  const h=document.createElement('h2');h.textContent='Organism #'+agent.id;out.append(h);
- out.append(drawPhenotype(agent.body));
+ out.append(drawPhenotype(agent.body,agent.id));
  const em=agent.emergence||{};
  const rows=[['Biologisk art',em.speciesId||'—'],
  ['Underartsgren',em.lineage?.at(-1)?.path||'—'],['Släktlinje',agent.lineage],['Genetiska moduler',agent.genome?.development?.length||0],['Segment',agent.body?.segments],['Sensorer',agent.body?.eyes],['Rörelseorgan',agent.body?.appendages],['Aktuellt mål',em.cognition?.goal||'—'],['Personlig egenskap',agent.agency?.role??'—'],
@@ -490,7 +497,7 @@ function renderSpecies(item){
  const out=$('inspectorBody');out.replaceChildren();
  const tag=document.createElement('small');tag.textContent='BIOLOGISKT SLÄKTTRÄD';out.append(tag);
  const h=document.createElement('h2');h.textContent='Art #'+item.id;out.append(h);
- out.append(drawPhenotype(item.phenotype));
+ out.append(drawPhenotype(item.phenotype,item.founder||item.id));
  [['Individer',fmt(item.count)],['Grundare','#'+item.founder],['Ursprung',item.created],['Föräldraart',item.parent||'—'],['Antal genetiska moduler',item.genome?.development?.length||0],['Släkthistoria',(item.ancestry||[]).join(' → ')]].forEach(([k,v])=>out.append(detailValue(k,v)));
  for(const a of item.individuals||[]){
   const btn=document.createElement('button');btn.className='detail-button';btn.textContent='FÖLJ INDIVID #'+a.id;
@@ -520,7 +527,7 @@ function showTaxon(item){
 function updatePanel(){
  if(!frame)return;
  const m=frame.metrics||{},e=m.emergence||{};
- const trade=frame.v12||{},pairs=[['mPopulation',m.count],['mSpecies',e.species],
+ const trade=frame.v12||{},ecology=frame.metrics?.ecology||{},pairs=[['mPopulation',m.count],['mSpecies',e.species],
  ['mSubspecies',e.taxonomy?.subspecies||0],['mCities',m.cities],['mBuildings',m.social?.constructed??m.buildings],['mShipments',(e.delivered||0)+(trade.completed||0)],
  ['eTransit',(e.inTransit||0)+(trade.activeTrades||0)],
  ['eDeliveries',(e.delivered||0)+(trade.completed||0)],
@@ -557,6 +564,27 @@ function updatePanel(){
   const h=document.createElement('h3');h.textContent=s.name;const p=document.createElement('p');p.textContent=(s.assetCount||s.assets?.length||0)+' byggnader · '+(s.works?.length||0)+' aktiva projekt';
   const b=document.createElement('button');b.textContent='UTFORSKA ↗';b.onclick=()=>openCity(s);c.append(tag,h,p,b);list.append(c);
  }
+ const ecosystem=$('ecologyCensus');ecosystem.replaceChildren();
+ const roles=[['producer','PRODUCENTER'],['grazer','BETARE'],
+  ['predator','ROVDJUR'],['omnivore','ALLÄTARE'],['symbiont','SYMBIONTER']];
+ for(const [key,label] of roles){
+  const block=document.createElement('article');
+  const h=document.createElement('span');h.textContent=label;
+  const number=document.createElement('strong');number.textContent=fmt(ecology.census?.[key]||0);
+  const note=document.createElement('small');note.textContent='Existerande organismidentiteter';
+  block.append(h,number,note);ecosystem.append(block);
+ }
+ const interactions=$('ecologyInteractions');interactions.replaceChildren();
+ for(const [name,value] of [
+  ['Rovdjursinteraktioner',ecology.predation||0],
+  ['Symbiotiska utbyten',ecology.symbiosis||0],
+  ['Reproduktiva urvalsjämförelser',ecology.viabilitySelections||0]
+ ]){
+  const line=document.createElement('div');line.className='inspector-value';
+  const label=document.createElement('span');label.textContent=name;
+  const num=document.createElement('b');num.textContent=fmt(value);
+  line.append(label,num);interactions.append(line);
+ }
  const speciesBox=$('speciesList');speciesBox.replaceChildren();
  const taxons=frame.v11?.taxonomy?.recent||[];
  for(const tx of taxons.slice().reverse()){
@@ -565,13 +593,20 @@ function updatePanel(){
   const h=document.createElement('h3');h.textContent=tx.path;
   const p=document.createElement('p');p.textContent='Art #'+tx.species+' · '+tx.members+' registrerade individer';
   const b=document.createElement('button');b.textContent='FÖLJ SLÄKTTRÄD ↗';b.onclick=()=>send({type:'inspectTaxon',id:tx.id});
-  c.append(tag,h,p,b);speciesBox.append(c);
+  c.append(tag,portrait,h,p,b);speciesBox.append(c);
  }
  for(const sp of (frame.v11?.speciesPreview||[]).slice().reverse()){
   const c=document.createElement('article');c.className='object-card';
   const tag=document.createElement('div');tag.className='kicker';tag.textContent='BIOLOGISK SLÄKTLINJE';
   const h=document.createElement('h3');h.textContent='Art #'+sp.id;
-  const p=document.createElement('p');p.textContent=fmt(sp.count)+' organismer · grundare #'+sp.founder;
+  const portrait=document.createElement('canvas');portrait.className='species-art';
+  portrait.width=92;portrait.height=92;
+  if(window.KosmosArtV13&&sp.anatomy?.nodes?.length){
+   window.KosmosArtV13.organism(portrait.getContext('2d'),sp.anatomy,
+    {x:46,y:46},78,0,false);
+  }
+  const p=document.createElement('p');p.textContent=fmt(sp.count)+
+    ' organismer · '+(sp.trophic||'okänd nisch')+' · '+(sp.locomotion||'okänd rörelse');
   const b=document.createElement('button');b.textContent='UNDERSÖK DNA ↗';b.onclick=()=>send({type:'inspectSpecies',id:sp.id});
   c.append(tag,h,p,b);speciesBox.append(c);
  }
