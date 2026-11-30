@@ -17,6 +17,21 @@ let sampleMap=new Map(),sampleAt=0,lastPaint=0,lastMetrics=0,lastDetails=0;
 let size={w:1,h:1,dpr:1},toastTimer=null,centered=false,overviewUpdate=0;
 const hash=n=>{let v=(n|0)>>>0;v=Math.imul(v^(v>>>16),0x7feb352d);v=Math.imul(v^(v>>>15),0x846ca68b);return(v^(v>>>16))>>>0};
 const textSafe=x=>String(x??'');
+// Persist typed arrays, Sets and Maps with their original types. Bare
+// JSON.stringify silently destroyed V9/V11 saves containing these objects.
+function pack(_key,value){
+ if(value instanceof Map)return{__kosType:'Map',entries:[...value]};
+ if(value instanceof Set)return{__kosType:'Set',entries:[...value]};
+ if(ArrayBuffer.isView(value))return{__kosType:value.constructor.name,data:Array.from(value)};
+ return value;
+}
+function unpack(_key,value){
+ if(!value||typeof value!=='object'||!value.__kosType)return value;
+ if(value.__kosType==='Map')return new Map(value.entries);
+ if(value.__kosType==='Set')return new Set(value.entries);
+ const ctor={Float32Array,Float64Array,Uint8Array,Uint16Array,Uint32Array,Int8Array,Int16Array,Int32Array}[value.__kosType];
+ return ctor?new ctor(value.data):value;
+}
 function announce(message){
  const t=$('toast');t.textContent=message;t.classList.remove('hidden');
  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.add('hidden'),3600);
@@ -579,7 +594,7 @@ function initWorker(supplied,restore){
   else if(msg.type==='organismDetail'){showOrganism(msg.agent);$('inspector').classList.remove('hidden');}
   else if(msg.type==='checkpoint'){
    try{
-    const blob=new Blob([JSON.stringify(msg.data)],{type:'application/json'});
+    const blob=new Blob([JSON.stringify(msg.data,pack)],{type:'application/json'});
     const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;
     a.download='KOSMOSSCAN-V12-'+seed+'.json';document.body.append(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),4000);announce('Världen har exporterats.');
@@ -621,7 +636,7 @@ $('saveBtn').onclick=()=>send({type:'checkpoint'});
 $('loadBtn').onclick=()=>$('loadFile').click();
 $('loadFile').onchange=async e=>{
  const file=e.target.files?.[0];if(!file)return;
- try{const data=JSON.parse(await file.text());initWorker(data.seed||119073,data);announce('Tidigare universum laddas.')}
+ try{const data=JSON.parse(await file.text(),unpack);initWorker(data.seed||119073,data);announce('Tidigare universum laddas.')}
  catch(error){announce('Sparfilen gick inte att läsa: '+error.message)}
  e.target.value='';
 };
