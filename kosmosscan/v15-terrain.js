@@ -133,14 +133,46 @@ function sample(world,seed,wx,wy,lod=6){
   clamp(Math.round(bl),0,255),255];
 }
 function renderPixels(world,seed,startX,startY,widthPx,heightPx,pxPerWorld){
+ // Compute expensive ecological interpolation/FBM only at subpixel-stable
+ // terrain control points. Bilinear vector upsampling reconstructs each
+ // full-resolution tile. At 48 px/world a 3 px sampling lattice still
+ // resolves the shapes of individual forest crowns and meadow tuft clusters.
+ // A deterministic micrograin pass then restores fine display texture.
+ const stride=pxPerWorld<=6?4:pxPerWorld<=20?2:3;
+ const gridW=Math.ceil(widthPx/stride)+1,gridH=Math.ceil(heightPx/stride)+1;
+ const grid=new Uint8Array(gridW*gridH*3);
+ for(let gy=0;gy<gridH;gy++){
+  const wy=startY+gy*stride/pxPerWorld;
+  for(let gx=0;gx<gridW;gx++){
+   const wx=startX+gx*stride/pxPerWorld;
+   const rgb=sample(world,seed,wx,wy,pxPerWorld);
+   const p=(gx+gy*gridW)*3;
+   grid[p]=rgb[0];grid[p+1]=rgb[1];grid[p+2]=rgb[2];
+  }
+ }
  const pixels=new Uint8ClampedArray(widthPx*heightPx*4);
- // No RNG calls, and no mutation of the worker geography.
- for(let py=0;py<heightPx;py++){
-  const y=startY+(py+.5)/pxPerWorld;
-  for(let px=0;px<widthPx;px++){
-   const x=startX+(px+.5)/pxPerWorld,p=(px+py*widthPx)*4;
-   const c=sample(world,seed,x,y,pxPerWorld);
-   pixels[p]=c[0];pixels[p+1]=c[1];pixels[p+2]=c[2];pixels[p+3]=255;
+ const xGrid=new Int16Array(widthPx),xMix=new Float32Array(widthPx);
+ for(let x=0;x<widthPx;x++){
+  const v=(x+.5)/stride;xGrid[x]=Math.floor(v);xMix[x]=v-xGrid[x];
+ }
+ for(let y=0;y<heightPx;y++){
+  const gy=(y+.5)/stride,row=Math.floor(gy),fy=gy-row;
+  const upper=row*gridW*3,lower=(row+1)*gridW*3;
+  const raster=y*widthPx*4;
+  for(let x=0;x<widthPx;x++){
+   const xx=xGrid[x],fx=xMix[x],a=upper+xx*3,b=lower+xx*3;
+   const p=raster+x*4;
+   // Small enough not to make farmland, beaches or forests artificially noisy.
+   let h=Math.imul(x+(startX*pxPerWorld|0),0x51e9b81d)^
+    Math.imul(y+(startY*pxPerWorld|0),0x26c1ef17)^(seed|0);
+   h=Math.imul(h^(h>>>16),0x7feb352d);
+   const micro=((h>>>26)-32)*(pxPerWorld>=18?.085:.045);
+   for(let z=0;z<3;z++){
+    const top=grid[a+z]*(1-fx)+grid[a+3+z]*fx;
+    const bottom=grid[b+z]*(1-fx)+grid[b+3+z]*fx;
+    pixels[p+z]=top*(1-fy)+bottom*fy+micro;
+   }
+   pixels[p+3]=255;
   }
  }
  return pixels;
