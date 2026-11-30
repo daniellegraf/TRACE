@@ -617,7 +617,11 @@ function societalAction(){
  // No passive house spawning. Only named citizens can propose, fund and
  // complete buildings and culture/technology projects.
  const w=societyWorld();
- S9.step(w,Math.min(55,26+Math.floor(Math.sqrt(agents.length)/8)));
+ // Work capacity grows with *active individuals*, rather than a hidden
+ // village-sized global action bottleneck. A bounded worker budget retains
+ // responsive UI without imposing a fixed ceiling on social opportunities.
+ const workforce=Math.min(90,24+Math.floor(Math.pow(agents.length,.48)*1.1));
+ S9.step(w,workforce);
  E11.dispatch({...w,W,H});
  E12.step(w);
  // Experimental interstellar construction still requires independently
