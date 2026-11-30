@@ -1094,20 +1094,59 @@ function initWorker(supplied,restore){
  send(restore?{type:'restore',data:restore}:{type:'start',seed});
 }
 canvas.addEventListener('wheel',e=>{e.preventDefault();const rect=canvas.getBoundingClientRect();zoomAt(e.deltaY<0?1.22:.82,e.clientX-rect.left,e.clientY-rect.top)},{passive:false});
-canvas.addEventListener('pointerdown',e=>{dragging=true;moved=false;down={x:e.clientX,y:e.clientY};dragStart={...target};canvas.setPointerCapture(e.pointerId)});
+// Pointer-based pinch zoom in both Safari and Chromium. Touch-action:none
+// prevents the browser from scrolling the entire page while observing.
+const pointers=new Map();let pinch=null;
+canvas.addEventListener('pointerdown',e=>{
+ const id=e.pointerId??'mouse',r=canvas.getBoundingClientRect();
+ const p={x:e.clientX-r.left,y:e.clientY-r.top};
+ pointers.set(id,p);canvas.setPointerCapture(e.pointerId);
+ if(pointers.size>=2){
+  const pair=[...pointers.values()];
+  const cx=(pair[0].x+pair[1].x)*.5,cy=(pair[0].y+pair[1].y)*.5;
+  pinch={distance:Math.max(1,Math.hypot(pair[0].x-pair[1].x,pair[0].y-pair[1].y)),
+   zoom:target.zoom,anchor:unproject(cx,cy)};
+  dragging=false;moved=true;follow=false;cameraOverride=true;
+  stopFollowingIndividual();
+ }else{
+  dragging=true;moved=false;down={x:e.clientX,y:e.clientY};dragStart={...target};
+ }
+});
 canvas.addEventListener('pointermove',e=>{
+ const id=e.pointerId??'mouse',r=canvas.getBoundingClientRect();
+ if(pointers.has(id))pointers.set(id,{x:e.clientX-r.left,y:e.clientY-r.top});
+ if(pinch&&pointers.size>=2){
+  const pair=[...pointers.values()];
+  const midX=(pair[0].x+pair[1].x)*.5,midY=(pair[0].y+pair[1].y)*.5;
+  const length=Math.max(1,Math.hypot(pair[0].x-pair[1].x,pair[0].y-pair[1].y));
+  const z=clamp(pinch.zoom*length/pinch.distance,1,18);
+  const aspect=size.w/size.h,vw=Math.max(W,H*aspect)/z;
+  target.zoom=z;
+  target.x=pinch.anchor.x+(size.w*.5-midX)/size.w*vw;
+  target.y=pinch.anchor.y+(size.h*.5-midY)/size.h*(vw/aspect);
+  cameraChanged();moved=true;return;
+ }
  if(!dragging||!down)return;
  const deltaX=e.clientX-down.x,deltaY=e.clientY-down.y;
  if(Math.abs(deltaX)+Math.abs(deltaY)>6)moved=true;
- const v=viewRect();target.x=dragStart.x-deltaX/size.w*v.w;target.y=dragStart.y-deltaY/size.h*v.h;
+ const v=viewRect();
+ target.x=dragStart.x-deltaX/size.w*v.w;
+ target.y=dragStart.y-deltaY/size.h*v.h;
  cameraOverride=true;follow=false;stopFollowingIndividual();clampCamera(target);
 });
 canvas.addEventListener('pointerup',e=>{
+ pointers.delete(e.pointerId??'mouse');
+ if(pinch){
+  if(pointers.size<2){pinch=null;dragging=false;cameraChanged(true);}
+  return;
+ }
  if(!dragging)return;dragging=false;
  if(!moved){const rect=canvas.getBoundingClientRect();inspectAt(e.clientX-rect.left,e.clientY-rect.top);}
  else cameraChanged();
 });
-canvas.addEventListener('pointercancel',()=>dragging=false);
+canvas.addEventListener('pointercancel',e=>{
+ pointers.delete(e.pointerId??'mouse');pinch=null;dragging=false;
+});
 $('zoomIn').onclick=()=>zoomAt(1.35);$('zoomOut').onclick=()=>zoomAt(.74);
  function discoverLife(mode){send({type:'randomLife',mode});}
  $('surpriseBtn').onclick=()=>discoverLife('random');
