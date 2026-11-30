@@ -144,7 +144,24 @@ up({pointerId:2,clientX:340,clientY:190});
 up({pointerId:1,clientX:140,clientY:190});
 const zoomAfter=sent.filter(m=>m.type==='camera').at(-1)?.view.zoom||1;
 assert(zoomAfter>zoomBefore,'Pinch gesture increases actual camera zoom');
+elById.get('speedBtn').onclick();
+assert.equal(sent.at(-1).type,'setTimeScale',
+ 'Turbo button requests real worker time acceleration');
+assert.equal(sent.at(-1).value,1000,
+ 'One tap should request the ×1000 time-warp target');
+worker.onmessage({data:{type:'timeScale',value:1000,paused:false}});
+assert.equal(elById.get('timeScaleSelect').value,'1000',
+ 'Actual worker acknowledgment synchronizes speed selector');
+const speedSelect=elById.get('timeScaleSelect');
+speedSelect.value='10000';
+speedSelect.onchange({target:speedSelect});
+assert.equal(sent.at(-1).value,10000,
+ 'Higher ×10000 simulation target is available on request');
+speedSelect.value='1';
+speedSelect.onchange({target:speedSelect});
+assert.equal(sent.at(-1).value,1,
+ 'Normal playback can always be restored from selector');
 console.log(JSON.stringify({result:'PASS',followingOrganism:12,
  followCamera:latest,cameraMessages:sent.filter(x=>x.type==='camera').length,
  cityAtlas:window.KosmosPlanetV14.size>0,terrainV15:true,pinchZoom:true,randomLife:true,
- biography:true,renderLoopContinuing:true},null,2));
+ timeWarp1000:true,timeWarp10000:true,biography:true,renderLoopContinuing:true},null,2));
