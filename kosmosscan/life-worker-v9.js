@@ -253,7 +253,8 @@ function individualTick(a){
  // rooted and plated organisms trade speed for harvesting or protection.
  const terrainMotion=clamp(1+(a.body.aquatic||0)*(envWater-.4)*.38-
    (a.body.anchoring||0)*.12+(a.body.gliding||0)*(.18-sunlight[j]*.08),.42,1.7);
- const mv=(.26+a.g.speed*.58)*clamp(a.body.motor,.25,1.8)*terrainMotion/(1+a.body.armor*.11);
+ const mv=(.26+a.g.speed*.58)*clamp(a.body.motor,.25,1.8)*terrainMotion*
+  E11.roadEffect(a)/(1+a.body.armor*.11);
  a.x=mod(a.x+Math.cos(a.angle)*mv,W);a.y=mod(a.y+Math.sin(a.angle)*mv,H);
  const k=pos(a.x,a.y),take=Math.min(nutrition[k],(.0045+a.body.forage*.002)*niche);
  nutrition[k]-=take;
