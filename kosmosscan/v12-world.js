@@ -9,12 +9,13 @@ const W=180,H=112,clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),fmt=n=>Math.round(Num
 const palette={dwelling:'#d6bb93',farm:'#90a66b',workshop:'#c6a37a',academy:'#b7d2be',power:'#caaf87',observatory:'#afc8c0',exchange:'#e3c18d',archive:'#a3c0ae',clinic:'#b8d1b3',council:'#c9b39a',transport:'#b9ab91',factory:'#c9a58c',shipyard:'#c4b197',commons:'#9cba86',communication:'#bac1ab'};
 const colors=['#325b53','#577c5c','#9c9b69','#746e52','#8a987e','#688f94'];
 let worker=null,frame=null,geography=null,terrainCanvas=null,paused=false,fast=false,seed=119073,active=false;
-let selectedCity=null,selectedAgent=null,detail=null,worldZoom=1;
+let selectedCity=null,selectedAgent=null,followAgentId=0,detail=null,worldZoom=1;
 let view={x:90,y:56,zoom:1},target={x:90,y:56,zoom:1};
 let dragging=false,moved=false,down=null,dragStart=null,cameraOverride=false,follow=true;
 let show={buildings:true,roads:true,life:true,traffic:true,labels:true};
 let sampleMap=new Map(),sampleAt=0,lastPaint=0,lastMetrics=0,lastDetails=0;
 let size={w:1,h:1,dpr:1},toastTimer=null,centered=false,overviewUpdate=0;
+let lastCameraTransmission=0,lastPanelRefresh=0,renderErrors=0;
 const hash=n=>{let v=(n|0)>>>0;v=Math.imul(v^(v>>>16),0x7feb352d);v=Math.imul(v^(v>>>15),0x846ca68b);return(v^(v>>>16))>>>0};
 const textSafe=x=>String(x??'');
 // Persist typed arrays, Sets and Maps with their original types. Bare
@@ -62,12 +63,32 @@ function clampCamera(obj){
  obj.y=vh>=H?H/2:clamp(obj.y,vh/2,H-vh/2);
  return obj;
 }
-function cameraChanged(){
+function cameraChanged(force=false){
  clampCamera(target);
- send({type:'camera',view:{x:target.x,y:target.y,zoom:target.zoom}});
+ const now=performance.now();
+ if(force||now-lastCameraTransmission>300){
+  lastCameraTransmission=now;
+  send({type:'camera',view:{x:target.x,y:target.y,zoom:target.zoom}});
+ }
  $('zoomReadout').textContent='×'+target.zoom.toFixed(1);
 }
+function stopFollowingIndividual(){
+ if(followAgentId){followAgentId=0;send({type:'followOrganism',id:0});}
+}
+function followIndividual(id,x,y){
+ const agentId=Number(id)||0;
+ if(!agentId)return;
+ followAgentId=agentId;follow=false;cameraOverride=true;
+ if(Number.isFinite(x))target.x=x;
+ if(Number.isFinite(y))target.y=y;
+ target.zoom=Math.max(9,Math.min(14,target.zoom));
+ cameraChanged(true);
+ send({type:'followOrganism',id:agentId});
+ send({type:'inspectOrganism',id:agentId});
+ announce('Följer organism #'+agentId+' · klicka CENTRERA för att avsluta');
+}
 function centerOnLife(){
+ stopFollowingIndividual();
  const sites=frame?.sites||[],dens=frame?.density;
  let x=0,y=0,total=0;
  if(sites.length){
@@ -102,7 +123,7 @@ function zoomAt(multiplier,px=size.w/2,py=size.h/2){
  const factor=target.zoom/next;
  target.x=point.x+(target.x-point.x)*factor;
  target.y=point.y+(target.y-point.y)*factor;
- target.zoom=next;cameraOverride=true;follow=false;cameraChanged();
+ target.zoom=next;cameraOverride=true;follow=false;stopFollowingIndividual();cameraChanged(true);
 }
 const earthColor=(type,wet,temp,n,xx,yy)=>{
  const cool=clamp(.65+(temp-.5)*.25,.5,.9);
@@ -347,7 +368,13 @@ function drawDensity(){
  }
 }
 function paint(now){
+ // Never run an unbounded 60 FPS canvas loop when map labels and geometry
+ // require tens of thousands of paths. Dynamic 22–40 FPS cap is deliberate.
+ if(document.hidden){requestAnimationFrame(paint);return}
+ const budget=(frame?.sites?.length||0)>35?42:30;
+ if(now-lastPaint<budget){requestAnimationFrame(paint);return}
  lastPaint=now;
+ try{
  view.x+=(target.x-view.x)*.22;view.y+=(target.y-view.y)*.22;
  view.zoom+=(target.zoom-view.zoom)*.24;clampCamera(view);
  ctx.setTransform(size.dpr,0,0,size.dpr,0,0);
@@ -355,10 +382,14 @@ function paint(now){
  drawTerrain();drawDensity();drawRoads();
  for(const c of (frame?.sites||[]).slice().sort((a,b)=>(a.assets?.length||0)-(b.assets?.length||0)))drawCity(c);
  drawTraffic();drawCreatures(now);
+ }catch(error){
+  if(renderErrors++<4)console.error('KOSMOSSCAN map render:',error);
+ }
  requestAnimationFrame(paint);
 }
 function openCity(city){
  if(!city)return;
+ stopFollowingIndividual();
  selectedCity=city;selectedAgent=null;
  send({type:'watchCity',id:city.id});
  target.x=city.x;target.y=city.y;target.zoom=clamp(Math.max(4,10-(city.assets?.length||0)*.016),4,11);
@@ -396,7 +427,7 @@ function inspectAt(px,py){
  const near=[...sampleMap.values()].map(a=>({a,dist:Math.hypot(a.x-world.x,a.y-world.y)}))
   .filter(a=>a.dist<maxDist*.55).sort((a,b)=>a.dist-b.dist)[0];
  if(near){
-  selectedAgent=near.a.data.id;send({type:'inspectOrganism',id:selectedAgent});
+  selectedAgent=near.a.data.id;followIndividual(selectedAgent,near.a.x,near.a.y);
   $('inspector').classList.remove('hidden');
  }
 }
@@ -437,7 +468,7 @@ function renderSpecies(item){
  [['Individer',fmt(item.count)],['Grundare','#'+item.founder],['Ursprung',item.created],['Föräldraart',item.parent||'—'],['Antal genetiska moduler',item.genome?.development?.length||0],['Släkthistoria',(item.ancestry||[]).join(' → ')]].forEach(([k,v])=>out.append(detailValue(k,v)));
  for(const a of item.individuals||[]){
   const btn=document.createElement('button');btn.className='detail-button';btn.textContent='FÖLJ INDIVID #'+a.id;
-  btn.onclick=()=>{target.x=a.x;target.y=a.y;target.zoom=12;cameraChanged();send({type:'inspectOrganism',id:a.id})};
+  btn.onclick=()=>followIndividual(a.id,a.x,a.y);
   out.append(btn);
  }
  $('inspector').classList.remove('hidden');
@@ -560,7 +591,7 @@ function openPanel(p){
 function initWorker(supplied,restore){
  worker?.terminate();worker=new Worker('./life-worker-v9.js');
  seed=Number(supplied)>>>0||119073;sampleMap.clear();frame=null;geography=null;terrainCanvas=null;centered=false;
- selectedCity=null;selectedAgent=null;cameraOverride=false;follow=true;paused=false;
+ selectedCity=null;selectedAgent=null;followAgentId=0;cameraOverride=false;follow=true;paused=false;
  $('seedInput').value=seed;$('seedLabel').textContent='FRÖ '+seed;
  $('inspector').classList.add('hidden');
  worker.onerror=e=>{announce('Kunde inte starta simulationsmotorn.');$('runState').textContent='MOTORFEL';};
@@ -572,6 +603,12 @@ function initWorker(supplied,restore){
   }
   else if(msg.type==='frame'){
    frame=msg;updateSpecimens(msg);
+   if(followAgentId&&msg.focus?.id===followAgentId){
+    target.x=msg.focus.x;target.y=msg.focus.y;
+    clampCamera(target);
+    const now=performance.now();
+    if(now-lastCameraTransmission>520)cameraChanged(true);
+   }
    if(!centered&&geography){centerOnLife();}
    // Re-center after real settlements emerge, not forever on a founder's
    // earlier resource field. User pans automatically disable follow mode.
@@ -580,11 +617,11 @@ function initWorker(supplied,restore){
     const dx=Math.abs(target.x-top.x),dy=Math.abs(target.y-top.y);
     if(dx>23||dy>18)centerOnLife();
    }
-   if(follow&&(frame.sites||[]).length){
+   if(follow&&!followAgentId&&(frame.sites||[]).length){
     const focus=(frame.sites||[]).slice().sort((a,b)=>(b.assets?.length||0)-(a.assets?.length||0))[0];
     target.x=focus.x;target.y=focus.y;clampCamera(target);
    }
-   const t=performance.now();if(t-lastMetrics>750){lastMetrics=t;updatePanel();}
+   const t=performance.now();if(t-lastMetrics>2600){lastMetrics=t;updatePanel();}
   }
   else if(msg.type==='societyDetail'&&selectedCity&&msg.data?.id===selectedCity.id){
    renderCityDetails(selectedCity,msg.data);
@@ -612,7 +649,7 @@ canvas.addEventListener('pointermove',e=>{
  const deltaX=e.clientX-down.x,deltaY=e.clientY-down.y;
  if(Math.abs(deltaX)+Math.abs(deltaY)>6)moved=true;
  const v=viewRect();target.x=dragStart.x-deltaX/size.w*v.w;target.y=dragStart.y-deltaY/size.h*v.h;
- cameraOverride=true;follow=false;clampCamera(target);
+ cameraOverride=true;follow=false;stopFollowingIndividual();clampCamera(target);
 });
 canvas.addEventListener('pointerup',e=>{
  if(!dragging)return;dragging=false;
@@ -621,8 +658,8 @@ canvas.addEventListener('pointerup',e=>{
 });
 canvas.addEventListener('pointercancel',()=>dragging=false);
 $('zoomIn').onclick=()=>zoomAt(1.35);$('zoomOut').onclick=()=>zoomAt(.74);
-$('centerBtn').onclick=()=>centerOnLife();
-$('followBtn').onclick=()=>{follow=!follow;cameraOverride=!follow;announce(follow?'Följer största aktiva bosättningen.':'Fri kamerastyrning aktiverad.');if(follow)centerOnLife()};
+$('centerBtn').onclick=()=>{follow=false;cameraOverride=false;centerOnLife()};
+$('followBtn').onclick=()=>{stopFollowingIndividual();follow=!follow;cameraOverride=!follow;announce(follow?'Följer största aktiva bosättningen.':'Fri kamerastyrning aktiverad.');if(follow)centerOnLife()};
 $('layersBtn').onclick=()=>$('layersPanel').classList.toggle('hidden');
 for(const [id,k] of [['layerBuildings','buildings'],['layerRoads','roads'],['layerLife','life'],['layerTraffic','traffic'],['layerLabels','labels']]){
  $(id).onchange=e=>show[k]=e.target.checked;
