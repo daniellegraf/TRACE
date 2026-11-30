@@ -497,7 +497,8 @@ function renderCityDetails(city,full){
  const h=document.createElement('h2');h.textContent=city.name;place.append(h);
  const text=document.createElement('p');text.textContent=(city.assetCount||city.assets?.length||0)+' färdigställda byggnader, '+(city.works?.length||0)+' aktiva byggprojekt. Alla objekt tillhör simulationens världstillstånd.';place.append(text);
  const h3=document.createElement('h3');h3.textContent='STADENS FAKTISKA DATA';place.append(h3);
- [['Samhälle',city.clanName],['Invånare (uppskattat)',fmt(city.population)],['Stadsnivå',city.level],['Bostäder',city.homes],['Gårdar',city.farms],['Verkstäder',city.workshops],['Forskningshus',city.library],['Lokalt material',Number(city.inventory?.material||0).toFixed(1)],
+ [['Samhälle',city.clanName],['Registrerade invånare',fmt(city.registeredResidents||0)],
+ ['Regional populationsuppskattning',fmt(city.population)],['Stadsnivå',city.level],['Bostäder',city.homes],['Gårdar',city.farms],['Verkstäder',city.workshops],['Forskningshus',city.library],['Lokalt material',Number(city.inventory?.material||0).toFixed(1)],
  ['Lokal föda',Number(city.inventory?.food||0).toFixed(1)],
  ['Marknadsform',city.market?.regime||'gemensam'],['Lagerregel: föda',Number(city.market?.reserveFood||0).toFixed(1)],
  ['Bokfört bytesvärde',Number(city.market?.ledger||0).toFixed(2)],['Aktiva arbeten',city.jobs||0],['Grundare',city.founderId?'#'+city.founderId:'—'],
@@ -742,7 +743,7 @@ function updatePanel(){
  const featured=sites[0],out=$('featuredCity');out.replaceChildren();
  if(featured){
   const title=document.createElement('h3');title.textContent=featured.name;out.append(title);
-  const p=document.createElement('p');p.textContent=featured.clanName+' · '+fmt(featured.population)+' invånare · '+(featured.assetCount||featured.assets?.length||0)+' färdiga byggnader · '+(featured.works?.length||0)+' pågående projekt';out.append(p);
+  const p=document.createElement('p');p.textContent=featured.clanName+' · '+fmt(featured.registeredResidents||0)+' registrerade invånare · '+(featured.assetCount||featured.assets?.length||0)+' färdiga byggnader · '+(featured.works?.length||0)+' pågående projekt';out.append(p);
   const b=document.createElement('button');b.textContent='UTFORSKA STADEN ↗';b.onclick=()=>openCity(featured);out.append(b);
   $('areaTitle').textContent=featured.name+' · en civilisation växer';
   $('areaSubtitle').textContent=featured.clanName+' · '+(featured.assetCount||featured.assets?.length||0)+' byggnader · verkliga transportflöden';
