@@ -496,6 +496,7 @@ function exploration(a,c,city,w){
    if(most&&most[1]>=6)p.profession=WORKS[most[0]]||p.profession;
    p.workplace=city?.id||null;
    w.life?.work(a,action,p,city,w.step,w);
+   w.culture?.recordAction(a,action,city,w);
    w.civics?.work(a,action,city,p,w);
    switch(action){
     case 'study':study(a,c,city,w);break;
