@@ -4,9 +4,9 @@
    generated from causal combinations. NOT a model of real biological history.
 */
 'use strict';
-importScripts('./life-genetics-v7.js','./life-technology-v7.js','./life-society-v9.js','./life-taxonomy-v12.js','./life-emergence-v11.js','./life-economy-v12.js','./life-v14.js','./civics-v14.js');
-const G7=V7Genetics.create(rand),T7=V7Technology.create(rand),S9=V9Society.create(rand),E11=V11Emergence.create(rand,G7,V12Taxonomy),E12=V12Economy.create(rand);
-const V7_VERSION='14.0.0';
+importScripts('./life-genetics-v7.js','./life-technology-v7.js','./life-society-v9.js','./life-taxonomy-v12.js','./life-emergence-v11.js','./life-economy-v12.js','./life-economy-v15.js','./life-v14.js','./civics-v14.js');
+const G7=V7Genetics.create(rand),T7=V7Technology.create(rand),S9=V9Society.create(rand),E11=V11Emergence.create(rand,G7,V12Taxonomy),E12=V12Economy.create(rand),E15=V15Economy.create(rand);
+const V7_VERSION='15.0.0';
 let L14=V14Lives.create(1),C14=V14Civics.create();
 let v11Context=null;
 let rateFactor=1,biologyFactor=1,mutationEnabled=true,learningEnabled=true,cultureEnabled=true;
@@ -164,6 +164,7 @@ function setup(newSeed){
  }
  v11Context={W,H,pos,nutrition,clans,cities,agents,step:0,
   life:L14,civics:C14,cityNear:a=>E11.cityNear(a,v11Context)};
+ E15.setup({terrain,water,temperature});
  for(let i=0;i<11;i++)clans.push(createClan(i));
  for(let i=0;i<125;i++)organism(null,clans[i%11]);
  addEvent('start','125 unika organismer skapades i elva geografiska grupper.');
@@ -274,7 +275,7 @@ function cycleStart(){
 function individualTick(a){
  const j=pos(a.x,a.y),food=nutrition[j],n=near(a);
  const thought=shapeThought(a,n,food);
- if(v11Context){v11Context.step=step;E11.agentTick(a,v11Context);E12.agentTick(a,v11Context);}
+ if(v11Context){v11Context.step=step;E11.agentTick(a,v11Context);E12.agentTick(a,v11Context);E15.agentTick(a,v11Context);}
  const envTemp=temperature[j],envWater=water[j];
  const tempOpt=a.body.tempOpt??(.3+(a.g.bio.regulators[0]||.5)*.45);
  const wetOpt=a.body.moistureOpt??.5;
@@ -665,6 +666,7 @@ function societalAction(){
  S9.step(w,workforce);
  E11.dispatch({...w,W,H});
  E12.step(w);
+ E15.step({...w,step,temperature});
  // Experimental interstellar construction still requires independently
  // developed components, energy, navigation and a functioning shipyard.
  for(const c of clans){
@@ -684,6 +686,7 @@ function metrics(){
  reproductionTarget:18*rateFactor,sexualBirths,clonalBirths,lineageBranches,
  geneticParts:maxGeneticParts,bodyComplexity,environmentChanges,signalsShared,signalSuccess,failedPrototypes,
  emergence:E11.diagnostics(),economy:E12.view({agents,cities}),
+ industry:E15.view({agents,cities}),
  personalHistories:L14.diagnostics(),civilizations:C14.overview(),
  biologyFactor,rateFactor,cultureEnabled,learningEnabled,mutationEnabled,
  benchmark:benchmarks,biologicalCycles};
@@ -704,6 +707,7 @@ function siteSummary(city){
   inventory:{...(city.stock||{material:0,food:0})},
   institutionCount:city.organizations?.length||0,
   market:{...(city.economy||{})},
+  industries:E15.view({agents,cities}).companyOverview.filter(x=>x.cityId===city.id).length,
   discoveries:c.inventions.length,language:c.languageAge,grammar:c.grammar,flights:c.launches};
 }
 function details(id){
@@ -819,7 +823,7 @@ function render(){
   return summary;
  });
  const v11=E11.view({agents});
- const v12=E12.view({agents,cities});
+ const v12=E12.view({agents,cities}),v15=E15.view({agents,cities});
  const paths=v11.roads.filter(r=>r.from&&r.to).map(r=>[r.from,r.to]);
  const craft=flights.slice(-24).map(f=>({x:f.x,y:f.y,id:f.id,
   name:f.name,progress:f.progress,clan:f.clan}));
@@ -848,7 +852,7 @@ function render(){
     viabilitySelections}},camera:{...camera},
   focus:focusAgent?{id:focusAgent.id,x:focusAgent.x,y:focusAgent.y,
    heading:focusAgent.angle,energy:focusAgent.energy,goal:focusAgent.cognition?.goal}:null,
-  creatures,births:birthMarks.slice(-25),density,densitySize:[densityX,densityY],sample,sites:summaries,districts,paths,craft,v11,v12,
+  creatures,births:birthMarks.slice(-25),density,densitySize:[densityX,densityY],sample,sites:summaries,districts,paths,craft,v11,v12,v15,
   spotlight:liveSociety(selectedSociety?cities[selectedSociety-1]:
    (cities.length?cities.reduce((best,c)=>((c.assets?.length||0)>(best.assets?.length||0)?c:best)):null)),
   messages:messages.slice(0,35),discoveries:inventions.slice(-28).reverse(),specimens,
@@ -873,12 +877,12 @@ function saveSnapshot(){
   extraPlanetary,biologicalCycles,saves,failedPrototypes,failedExperiments,
  camera,birthMarks,culturesFounded,architectureEvents,bodyEvents,
  trophicInteractions,predationInteractions,mutualisticInteractions,viabilitySelections,
- societyState:S9.snapshot(),emergenceState:E11.snapshot(),economyState:E12.snapshot(),
+ societyState:S9.snapshot(),emergenceState:E11.snapshot(),economyState:E12.snapshot(),industryState:E15.snapshot(),
   lifeState:L14.snapshot(),civicState:C14.snapshot(),selectedSociety
  };
 }
 function restoreSnapshot(s){
- if(!s||(s.version!==V7_VERSION&&s.version!=='13.0.0'&&s.version!=='12.0.0'&&s.version!=='11.0.0'&&s.version!=='9.0.0'&&s.version!=='8.0.0'&&s.version!=='7.0.0')||!Array.isArray(s.agents)||!Array.isArray(s.clans))
+ if(!s||(s.version!==V7_VERSION&&s.version!=='14.0.0'&&s.version!=='13.0.0'&&s.version!=='12.0.0'&&s.version!=='11.0.0'&&s.version!=='9.0.0'&&s.version!=='8.0.0'&&s.version!=='7.0.0')||!Array.isArray(s.agents)||!Array.isArray(s.clans))
   throw Error('Ogiltig sparfil eller fel version av livsmotorn.');
  const names=['seed','rng','id','step','clock','agents','clans','cities','messages','inventions',
   'milestones','flights','ancestry','nutrition','signal','terrain','temperature','water',
@@ -932,6 +936,7 @@ function restoreSnapshot(s){
   if(!(a.memory instanceof Float32Array))a.memory=new Float32Array(a.memory);
  }
  E11.restore(s.emergenceState,{agents,step});E12.restore(s.economyState);
+ E15.restore(s.industryState,{terrain,water,temperature});
  L14=V14Lives.create(seed);L14.restore(s.lifeState);
  C14=V14Civics.create();C14.restore(s.civicState,cities);
  v11Context={W,H,pos,nutrition,clans,cities,agents,step,
