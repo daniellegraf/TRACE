@@ -183,7 +183,7 @@ function create(random){
   // A real workshop/factory or an active worksite can prepare delivered
   // lumber into construction-ready material at a documented 0.82 yield.
   const siteWorkforce=active.some(p=>p.workers?.length||p.contributions?.length);
-  if((woodshop||fabricator||siteWorkforce)&&(city.stock.lumber||0)>.08){
+  if((fabricator||siteWorkforce)&&(city.stock.lumber||0)>.08){
    const input=Math.min(city.stock.lumber,
     active.length?.26:.12);
    city.stock.lumber-=input;
