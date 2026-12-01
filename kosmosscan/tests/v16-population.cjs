@@ -74,7 +74,7 @@ state.agents[42].lifeSpan=750;
 const restored=vm.runInContext('D15=V15Demography.create(12);D15',scope);
 restored.restore(archive,{seed:12,agents:state.agents,clans:state.clans,
  cities:state.cities,step:state.step});
-assert(state.agents[42].lifeSpan>original*.72,
+assert(state.agents[42].lifeSpan>=2850&&state.agents[42].lifeSpan>750*3.5,
  'Existing V15 saved world obtains expanded lifespan through one-time migration');
 const lifeAfter=state.agents[42].lifeSpan;
 const saved=restored.snapshot();
