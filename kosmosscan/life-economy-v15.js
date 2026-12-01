@@ -213,14 +213,30 @@ function create(random){
   // Bounded partial-city rotation, proportional to the number of registered
   // operating sites instead of iterating all cities on every social pulse.
   const start=companies.length?world.step%companies.length:0;
+  const processed=new Set();
   for(let i=0;i<Math.min(16,companies.length);i++){
    const company=companies[(start+i)%companies.length];
    if(!company||!company.active)continue;
    const city=world.cities[company.cityId-1];
    if(!city)continue;
    if(company.kind==='sawmill'&&world.step%4===0)assign(world,city,company);
-   if((company.kind==='sawmill'||company.kind==='fabrication')&&world.step%3===0)
-    manufacture(world,city);
+   if((company.kind==='sawmill'||company.kind==='fabrication')&&world.step%3===0&&
+     !processed.has(city.id)){
+    manufacture(world,city);processed.add(city.id);
+   }
+  }
+  // An actual construction crew can prepare purchased lumber without
+  // also needing a decorative "factory" building. Distribute this work
+  // among geographically distinct projects, with no free materials.
+  if(world.step%3===0&&world.cities.length){
+   const cursor=world.step%world.cities.length;
+   for(let i=0;i<Math.min(12,world.cities.length);i++){
+    const city=world.cities[(cursor+i)%world.cities.length];
+    if(processed.has(city.id)||(city.stock?.lumber||0)<=.08)continue;
+    if(!(city.projects||[]).some(p=>p.status==='active'&&
+      (p.workers?.length||p.contributions?.length)))continue;
+    manufacture(world,city);processed.add(city.id);
+   }
   }
  }
  function onTrade(trade,world){
