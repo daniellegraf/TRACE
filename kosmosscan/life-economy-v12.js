@@ -32,7 +32,7 @@ function create(random){
   for(let k=0;k<40;k++){
    const a=w.agents[roster.length?roster[(R()*roster.length)|0]-1:(R()*w.agents.length)|0];
    if(!a||a.clan!==city.clan||a.age<10)continue;
-   if(onlyAvailable&&(a.deliveryId||a.tradeJobId))continue;
+   if(onlyAvailable&&(a.deliveryId||a.tradeJobId||a.industryJobId))continue;
    const d=hypot(a,city),score=d+R()*3;
    if(score<best){best=score;actor=a}
   }
