@@ -15,7 +15,7 @@ function create(seed=1){
   if(!a)return null;
   if(!a.life){
    a.life={birthTick:a.birthTick??0,birthPlace:a.birthPlace??{x:a.x,y:a.y},
-    originClan:a.clan,parents:(a.parents||[]).filter(valid),
+    originClan:a.clan,parents:(a.parents||[]).filter(valid),householdId:null,
     offspring:[],relations:[],homeCity:null,profession:'unaffiliated',
     workplace:null,career:[],tasks:{},built:0,traded:0,carried:0,
     inventions:0,migrations:0,collaborations:0,
@@ -203,7 +203,7 @@ function create(seed=1){
    id:a.id,born:p.birthTick,birthPlace:p.birthPlace,
    originClan:p.originClan,community:a.clan,
    career:p.career.slice(),profession:p.profession,
-   workplace:p.workplace,homeCity:p.homeCity,
+   workplace:p.workplace,homeCity:p.homeCity,householdId:p.householdId||null,
    tasks:{...p.tasks},built:p.built,traded:p.traded,carried:p.carried,
    inventions:p.inventions,migrations:p.migrations,
    collaborations:p.collaborations,experience:p.experience,
