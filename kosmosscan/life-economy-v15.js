@@ -57,7 +57,7 @@ function create(random){
     const company={
      id:++nextCompany,assetId:asset.id,cityId:city.id,kind,
      founder,created:world.step,employees:[],harvested:0,manufactured:0,
-     sold:0,paid:0,transactions:0,productionCost:0,active:true
+     sold:0,paid:0,transactions:0,productionCost:0,lastProductionMilestone:0,active:true
     };
     companies.push(company);companyByKey.set(key,company.id);
     boundedEvent({step:world.step,type:'company',company:company.id,
@@ -171,9 +171,13 @@ function create(random){
    city.stock.wood-=input;city.stock.lumber=(city.stock.lumber||0)+output;
    woodshop.manufactured+=output;woodshop.productionCost+=input*.04;
    lumberProduced+=output;workTasks++;
-   if(woodshop.manufactured<.5||Math.floor(woodshop.manufactured)%7===0)
+   const milestone=Math.floor(woodshop.manufactured/7);
+   if(milestone>woodshop.lastProductionMilestone){
+    woodshop.lastProductionMilestone=milestone;
     boundedEvent({step:world.step,type:'production',company:woodshop.id,city:city.id,
-     text:'Sågverk #'+woodshop.id+' tillverkade '+output.toFixed(2)+' träprodukter.'});
+     text:'Sågverk #'+woodshop.id+' har producerat '+
+     woodshop.manufactured.toFixed(2)+' enheter träprodukter.'});
+   }
   }
   // Existing construction work still consumes material through V9Society.
   // A real workshop/factory or an active worksite can prepare delivered
@@ -219,6 +223,19 @@ function create(random){
     manufacture(world,city);
   }
  }
+ function onTrade(trade,world){
+  if(!trade||trade.kind!=='lumber')return;
+  const firm=lookup(trade.from,'sawmill');
+  if(!firm)return;
+  // This invoice is linked to a completed, identified transporter delivery.
+  firm.sold+=trade.quantity||0;firm.transactions++;
+  firm.paid+=(trade.price||0)*(trade.quantity||0);
+  boundedEvent({step:world.step,type:'sale',company:firm.id,
+   city:trade.from,actor:trade.actor,tradeId:trade.id,
+   text:'Sågverk #'+firm.id+' sålde '+Number(trade.quantity||0).toFixed(2)+
+    ' träprodukter via verifierad leverans #'+trade.id+'.'});
+ }
+ function forCity(cityId){return companies.filter(c=>c.cityId===cityId&&c.active);}
  function view(world){
   let inTransit=0,woodHeld=0,forestRemaining=0;
   for(const j of jobs)if(j.status==='toForest'||j.status==='toMill'){
@@ -258,7 +275,7 @@ function create(random){
   companyByKey.clear();
   for(const c of companies)companyByKey.set(c.cityId+':'+c.assetId,c.id);
  }
- return{setup,step,agentTick,view,snapshot,restore};
+ return{setup,step,agentTick,onTrade,forCity,view,snapshot,restore};
 }
 root.V15Economy={create};
 })(typeof self!=='undefined'?self:globalThis);
