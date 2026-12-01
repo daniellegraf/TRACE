@@ -72,27 +72,29 @@ function create(){
  function actualCare(w,group){
   const city=w.cities[group.cityId-1];if(!city||!group.buildingId)return;
   const home=(city.assets||[]).find(a=>a.id===group.buildingId);
-  if(home?.kind==='highrise'){
-   // Mechanical vertical transport and circulation need actual electrical
-   // power; a high-rise does not become an infinite free residential unit.
-   if((city.stock?.energy||0)<.015)return;
-   city.stock.energy-=.015;
-  }
-  const food=city.stock?.food||0;if(food<.1)return;
+  if(home?.kind==='highrise'&&(city.stock?.energy||0)<.015)return;
   const caregiver=group.parents.map(id=>w.agents[id-1]).find(p=>p&&
    p.alive!==false&&Math.hypot(p.x-city.x,p.y-city.y)<34);
   if(!caregiver)return;
   const dependent=group.children.map(id=>w.agents[id-1]).find(p=>p&&
    p.alive!==false&&p.energy<.8&&p.age<(p.lifeSpan||800)*.28);
   if(!dependent)return;
-  const portion=Math.min(.09,city.stock.food-.04);
+  // Prefer an actual consumer purchase from an actual stocked shop when
+  // a working parent can afford it. Otherwise physical common stock feeds
+  // the dependent; no food is generated from a made-up story.
+  const marketPurchase=w.industry?.purchaseFood(group,city,caregiver,
+   dependent,.09,w)||null;
+  const portion=marketPurchase?.quantity||
+   Math.min(.09,Math.max(0,(city.stock?.food||0)-.04));
   if(portion<=0)return;
-  city.stock.food-=portion;
+  if(!marketPurchase)city.stock.food-=portion;
+  if(home?.kind==='highrise')city.stock.energy-=.015;
   dependent.energy=Math.min(2.7,dependent.energy+portion*.80);
   group.foodConsumed+=portion;group.careEvents++;careActions++;foodDistributed+=portion;
   if(group.careEvents<=3||group.careEvents%12===0){
    const event={step:w.step,type:'care',caregiver:caregiver.id,
-    childId:dependent.id,cityId:city.id,food:portion};
+    childId:dependent.id,cityId:city.id,food:portion,
+    retailFirm:marketPurchase?.company??null};
    group.history.push(event);
    if(group.history.length>36)group.history.shift();
    w.life?.record(caregiver,'care',w.step,
