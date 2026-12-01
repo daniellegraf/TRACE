@@ -34,7 +34,7 @@ assert.equal(nav.route({x:9.5,y:2.5},{x:15.5,y:2.5},'land'),null,
 assert(nav.pass(9.5,2.5,'air'),'Birds may overfly the channel');
 assert(!nav.pass(4.5,2.5,'water'),'Fish cannot swim on land');
 assert(!nav.pass(9.5,2.5,'land'),'Land animals cannot walk in sea');
-assert.deepEqual(nav.route({x:9.5,y:2.5},{x:9.5,y:3.5},'water'),
+assert.deepEqual(JSON.parse(JSON.stringify(nav.route({x:9.5,y:2.5},{x:9.5,y:3.5},'water'))),
  [[9.5,2.5],[9.5,3.5]]);
 const world={step:0,cities:[],clans:[{cities:[],x:4.5,y:2.5}]};
 const cow={id:1,lifeKind:'cow',x:4.5,y:2.5,homeX:4.5,homeY:2.5,clan:0,
