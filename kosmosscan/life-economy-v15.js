@@ -17,7 +17,7 @@ function create(random){
  const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
  const companies=[],jobs=[],events=[];
  let nextCompany=0,nextJob=0,rawHarvested=0,lumberProduced=0,
-     fabricated=0,harvestJobsCompleted=0,workTasks=0;
+     fabricated=0,harvestJobsCompleted=0,workTasks=0,woodLost=0;
  let forest=null,forestBaseline=0,stepLast=-1;
  const companyByKey=new Map(),assetsScanned=new Map();
  const boundedEvent=(event)=>{
@@ -35,7 +35,7 @@ function create(random){
   }
   companies.length=0;jobs.length=0;events.length=0;
   companyByKey.clear();assetsScanned.clear();nextCompany=nextJob=0;
-  rawHarvested=lumberProduced=fabricated=harvestJobsCompleted=workTasks=0;
+  rawHarvested=lumberProduced=fabricated=harvestJobsCompleted=workTasks=woodLost=0;
   stepLast=-1;
  }
  const companyKind=kind=>kind==='farm'?'agriculture':
@@ -245,6 +245,17 @@ function create(random){
    }
   }
  }
+ function abort(a,world){
+  if(!a?.industryJobId)return;
+  const job=jobs.find(j=>j.id===a.industryJobId&&j.status!=='complete'&&j.status!=='cancelled');
+  if(!job)return;
+  if(job.wood>0)woodLost+=job.wood;
+  job.status='cancelled';job.finished=world.step;
+  boundedEvent({step:world.step,type:'forestry-loss',actor:a.id,city:job.cityId,
+   text:'Skogsarbetare #'+a.id+' avled; '+job.wood.toFixed(2)+
+    ' träenheter förlorades i terrängen.'});
+  a.industryJobId=null;
+ }
  function onTrade(trade,world){
   if(!trade||trade.kind!=='lumber')return;
   const firm=lookup(trade.from,'sawmill');
@@ -270,7 +281,8 @@ function create(random){
    fabricated:+fabricated.toFixed(3),
    forestRemaining:+forestRemaining.toFixed(2),
    initialForest:+forestBaseline.toFixed(2),
-   transportedWood:+(rawHarvested-woodHeld).toFixed(3),
+   transportedWood:+(rawHarvested-woodHeld-woodLost).toFixed(3),
+   woodLost:+woodLost.toFixed(3),
    companyOverview:companies.slice(-20).map(c=>({...c,employees:c.employees.slice(-8)})),
    jobs:jobs.filter(j=>j.status!=='complete'&&j.status!=='cancelled').slice(-30)
     .map(j=>({id:j.id,company:j.companyId,city:j.cityId,actor:j.actor,
@@ -281,7 +293,7 @@ function create(random){
  function snapshot(){
   return{version:1,forest,forestBaseline,companies,jobs,events,
    nextCompany,nextJob,rawHarvested,lumberProduced,fabricated,
-   harvestJobsCompleted,workTasks,stepLast};
+   harvestJobsCompleted,workTasks,woodLost,stepLast};
  }
  function restore(s,world){
   if(!s){setup(world);return;}
@@ -293,14 +305,14 @@ function create(random){
   nextCompany=s.nextCompany||0;nextJob=s.nextJob||0;
   rawHarvested=s.rawHarvested||0;lumberProduced=s.lumberProduced||0;
   fabricated=s.fabricated||0;harvestJobsCompleted=s.harvestJobsCompleted||0;
-  workTasks=s.workTasks||0;stepLast=-1;
+  workTasks=s.workTasks||0;woodLost=s.woodLost||0;stepLast=-1;
   companyByKey.clear();assetsScanned.clear();
   for(const c of companies)companyByKey.set(c.cityId+':'+c.assetId,c.id);
   // Rechecking existing assets once after a restore detects gaps in older
   // snapshots without generating duplicate enterprises.
   for(const city of world?.cities||[])assetsScanned.set(city.id,0);
  }
- return{setup,step,agentTick,onTrade,forCity,view,snapshot,restore};
+ return{setup,step,agentTick,abort,onTrade,forCity,view,snapshot,restore};
 }
 root.V15Economy={create};
 })(typeof self!=='undefined'?self:globalThis);
