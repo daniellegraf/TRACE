@@ -787,7 +787,11 @@ function showOrganism(agent){
   (agent.agency?.name?agent.agency.name+' · ':'')+'Organism #'+agent.id;out.append(h);
  out.append(drawPhenotype(agent.body,agent.id));
  const em=agent.emergence||{};
- const rows=[['Biologisk art',em.speciesId||'—'],
+ const rows=[['Livsstatus',agent.alive===false?'Avliden':'Levande'],
+ ['Biologisk ålder',agent.life?.state?.age||0],
+ ['Artens förväntade livslängd (individmodell)',agent.lifeSpan||'—'],
+ ...(agent.alive===false?[['Dödssteg',agent.diedTick],['Dokumenterad dödsorsak',agent.deathCause||'—']]:[]),
+ ['Biologisk art',em.speciesId||'—'],
  ['Underartsgren',em.lineage?.at(-1)?.path||'—'],['Släktlinje',agent.lineage],['Genetiska moduler',agent.genome?.development?.length||0],['Segment',agent.body?.segments],['Sensorer',agent.body?.eyes],['Rörelseorgan',agent.body?.appendages],['Aktuellt mål',em.cognition?.goal||'—'],['Personlig egenskap',agent.agency?.role??'—'],
  ['Arbetsroll',agent.agency?.profession||'—'],['Arbetsplats',agent.agency?.workplace||'—'],['Ekologisk roll',agent.body?.trophic||'—'],
  ['Rörelseform',agent.body?.locomotion||'—'],
@@ -822,8 +826,11 @@ function showOrganism(agent){
    out.append(detailValue('Mutation',mutation));
  }
  const btn=document.createElement('button');btn.className='detail-button';
- btn.textContent=followAgentId===agent.id?'◎ SLUTA FÖLJA':'◎ FÖLJ DENNA INDIVID';
- btn.onclick=()=>followAgentId===agent.id?(stopFollowingIndividual(),announce('Individföljning avslutad')):
+ btn.textContent=agent.alive===false?'✦ HISTORISKT LIV — KAN INTE FÖLJAS':
+  followAgentId===agent.id?'◎ SLUTA FÖLJA':'◎ FÖLJ DENNA INDIVID';
+ btn.disabled=agent.alive===false;
+ btn.onclick=()=>agent.alive===false?null:
+  followAgentId===agent.id?(stopFollowingIndividual(),announce('Individföljning avslutad')):
    followIndividual(agent.id,sampleMap.get(agent.id)?.x,sampleMap.get(agent.id)?.y);
  out.append(btn);
  const life=agent.life;
@@ -930,7 +937,7 @@ function showTaxon(item){
 function updatePanel(){
  if(!frame)return;
  const m=frame.metrics||{},e=m.emergence||{};
- const trade=frame.v12||{},industry=frame.v15||{},ecology=frame.metrics?.ecology||{},pairs=[['mPopulation',m.count],['mSpecies',e.species],
+ const trade=frame.v12||{},industry=frame.v15||{},mobility=frame.mobility||{},ecology=frame.metrics?.ecology||{},pairs=[['mPopulation',m.count],['mBirths',m.demography?.births||0],['mDeaths',m.demography?.deaths||0],['mVehicles',mobility.fleet||0],['mSpecies',e.species],
  ['mSubspecies',e.taxonomy?.subspecies||0],['mCities',m.cities],['mBuildings',m.social?.constructed??m.buildings],['mShipments',(e.delivered||0)+(trade.completed||0)],
  ['eTransit',(e.inTransit||0)+(trade.activeTrades||0)],
  ['eDeliveries',(e.delivered||0)+(trade.completed||0)],
@@ -969,7 +976,7 @@ function updatePanel(){
   }
   if(!entries.length)box.textContent='Inga händelser ännu.';
  }
- const ev=(frame.v11?.events||[]).slice().reverse();
+ const ev=(frame.v11?.events||[]).slice().reverse().concat((m.demography?.recent||[]),(mobility.events||[]));
  feedTo('overviewEvents',ev.concat((frame.v12?.events||[]).slice().reverse()).sort((a,b)=>b.step-a.step).slice(0,5));
  feedTo('historyFeed',ev.concat(frame.v12?.events||[],frame.events||[]).sort((a,b)=>(b.step??b.tick)-(a.step??a.tick)).slice(0,90));
  const list=$('cityList');list.replaceChildren();
@@ -1112,6 +1119,39 @@ function updatePanel(){
   if(!(industry.events||[]).length)
    industryEvents.textContent='Ännu ingen registrerad skogs- eller industriproduktion.';
  }
+ const vehicleBox=$('vehicleBody');vehicleBox.replaceChildren();
+ if(activePane==='economy'){
+  const modeNames={bicycle:'CYKEL',cart:'VAGN',truck:'LASTBIL',train:'TÅG',
+   boat:'BÅT',aircraft:'FLYGPLAN'};
+  for(const item of (mobility.latest||[]).slice().reverse()){
+   const article=document.createElement('article');article.className='object-card';
+   const kind=document.createElement('div');kind.className='kicker';
+   kind.textContent=(modeNames[item.mode]||item.mode?.toUpperCase()||'TRANSPORT')+
+    ' · FARKOST #'+item.id;
+   const h=document.createElement('h3');
+   h.textContent='Konstruerad i stad #'+item.owner+' · byggare #'+item.builder;
+   const p=document.createElement('p');
+   p.textContent='Faktiskt material '+Number(item.expendedMaterial||0).toFixed(2)+
+    ' · lastkapacitet '+Number(item.capacity||0).toFixed(1)+
+    ' · leveranser '+fmt(item.deliveries||0)+' · '+
+    (item.status==='carrying'?'AKTIV TRANSPORT':'STÅR STILL');
+   article.append(kind,h,p);vehicleBox.append(article);
+  }
+  for(const line of (mobility.links||[]).slice(-12)){
+   const box=document.createElement('article');box.className='object-card';
+   const tag=document.createElement('div');tag.className='kicker';
+   tag.textContent=line.type==='rail'?'BYGGD JÄRNVÄG':'BYGGD FLYGPLATS';
+   const h=document.createElement('h3');
+   h.textContent=line.type==='rail'?'Stad #'+line.from+' ↔ '+line.to:
+    'Stad #'+line.from;
+   const p=document.createElement('p');p.textContent=
+    'Verkligt byggprojekt #'+line.id+' · '+line.workers.length+
+    ' deltagande arbetare · material '+Number(line.spent||0).toFixed(1);
+   box.append(tag,h,p);vehicleBox.append(box);
+  }
+  if(!vehicleBox.children.length)
+   vehicleBox.textContent='Ännu inga konstruerade farkoster eller transportterminaler. Första fordonet kräver verklig infrastruktur och material.';
+ }
  const eco=$('economyBody');eco.replaceChildren();
  const tradeData=activePane==='economy'?(frame.v12||{}):{};
  for(const o of (tradeData.carriers||[]).slice(-25).reverse()){
@@ -1119,7 +1159,8 @@ function updatePanel(){
   const target=(frame.sites||[]).find(x=>x.id===o.to);
   const div=document.createElement('div');div.className='feed-entry';
   div.textContent='HANDEL · Individ #'+o.actor+' transporterar '+Number(o.amount).toFixed(2)+
-   ' '+o.kind+' från '+(source?.name||'#'+o.from)+' till '+(target?.name||'#'+o.to);
+   ' '+o.kind+' från '+(source?.name||'#'+o.from)+' till '+(target?.name||'#'+o.to)+
+   (o.vehicleId?' med '+o.mode+' #'+o.vehicleId:' till fots');
   eco.append(div);
  }
  for(const o of (tradeData.transactions||[]).slice().reverse()){
@@ -1223,7 +1264,7 @@ function initWorker(supplied,restore){
    try{
     const blob=new Blob([JSON.stringify(msg.data,pack)],{type:'application/json'});
     const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;
-    a.download='KOSMOSSCAN-V13-'+seed+'.json';document.body.append(a);a.click();a.remove();
+    a.download='KOSMOSSCAN-V15-'+seed+'.json';document.body.append(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),4000);announce('Världen har exporterats.');
    }catch(error){announce('Kunde inte exportera värld: '+error.message)}
   }
