@@ -228,9 +228,19 @@ function create(options){
    if(dist<.09){i++;continue;}
    const step=Math.min(remaining,dist,.70);
    const nx=a.x+(tx-a.x)/dist*step,ny=a.y+(ty-a.y)/dist*step;
-   const travel=mode==='road'?'land':mode;
-   const seaCross=mode==='boat'&&i===1||mode==='boat'&&i===path.length-1;
-   if(!pass(nx,ny,travel)&&!(seaCross&&pass(nx,ny,'land'))){
+   let travel=mode==='road'?'land':mode;
+   if(mode==='boat'){
+    const hereSea=pass(a.x,a.y,'water'),nextSea=pass(tx,ty,'water');
+    if(hereSea===nextSea)travel=hereSea?'water':'land';
+    else if(dist<=1.55)travel='coast'; // One adjacent shore cell to board/disembark.
+    else{blockedCrossings++;a.navPath=null;a.navGoalKey=null;break;}
+    a.activity=travel==='land'?'walking to harbor':
+     travel==='water'?'sailing':'boarding or disembarking';
+   }
+   const allowed=travel==='coast'?
+    inside(nx,ny)&&(pass(nx,ny,'land')||pass(nx,ny,'water')):
+    pass(nx,ny,travel);
+   if(!allowed){
     blockedCrossings++;a.navPath=null;a.navGoalKey=null;break;
    }
    a.angle=Math.atan2(ty-a.y,tx-a.x);
