@@ -55,12 +55,24 @@ function create(random){
   const reverse=[];let p=end;
   for(let i=0;i<20000&&p!==start;i++){reverse.push(p);p=parent[p];}
   reverse.push(start);reverse.reverse();
-  const waypoints=[[a.x,a.y]];
-  for(let i=0;i<reverse.length;i+=Math.max(1,Math.floor(reverse.length/26))){
-   const n=reverse[i];waypoints.push([n%W+.5,Math.floor(n/W)+.5]);
-  }
-  waypoints.push([b.x,b.y]);
-  return waypoints;
+  // Shore walks, actual coast boarding, continuous sea passage, and landing.
+  // Never simplify water paths across intervening islands.
+  const seaPoints=reverse.map(n=>[n%W+.5,Math.floor(n/W)+.5]);
+  if(!w.navigation)return[[a.x,a.y],...seaPoints,[b.x,b.y]];
+  const adjacentShore=sea=>{
+   for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+    const x=sea[0]+dx,y=sea[1]+dy;
+    if(x>=0&&x<W&&y>=0&&y<H&&w.terrain[x+y*W]!==0)
+     return{x:x+.5,y:y+.5};
+   }
+   return null;
+  };
+  const boarding=adjacentShore(src),landing=adjacentShore(dst);
+  if(!boarding||!landing)return null;
+  const toPort=w.navigation.route(a,boarding,'land',true);
+  const fromPort=w.navigation.route(landing,b,'land',true);
+  if(!toPort||!fromPort)return null;
+  return[...toPort,...seaPoints,[landing.x,landing.y],...fromPort.slice(1)];
  }
  function rail(a,b){
   return links.find(x=>x.type==='rail'&&x.status==='complete'&&
@@ -128,8 +140,12 @@ function create(random){
    vehicle.status='carrying';vehicle.garageCity=null;vehicle.driver=actor.id;
    vehicle.cargo=requested;vehicle.route=[from.id,to.id];
    actor.vehicleId=vehicle.id;
+   // The builder/driver approaches the real depot by land before departure.
+   const first={x:plan.route[0][0],y:plan.route[0][1]};
+   const approach=w.navigation?.route(actor,first,'land',true);
+   const route=approach?.length>1?[...approach.slice(0,-1),...plan.route]:plan.route;
    return{vehicleId:vehicle.id,mode:plan.mode,
-    route:plan.route,capacity:spec.capacity,speed:spec.speed,energyConsumed:energyNeeded};
+    route,capacity:spec.capacity,speed:spec.speed,energyConsumed:energyNeeded};
   }
   actor.vehicleId=null;
   let foot=w.navigation?.route(from,to,'land',true)||null;
