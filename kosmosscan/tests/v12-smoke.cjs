@@ -79,8 +79,15 @@ assert(A.em.roads.every(r=>r.polyline?.length>=2),'Roads need constructed geogra
 assert(A.eco.orders.filter(x=>x.status==='transit').every(o=>
  A.s.agents[o.actor-1]?.tradeJobId===o.id),'Every active trade is carried by a real organism');
 assert(A.eco.trades.every(t=>t.quantity>0&&t.from!==t.to),'Trades transfer real goods between settlements');
-assert(Math.abs(A.s.cities.reduce((v,c)=>v+(c.economy?.ledger||0),0))<1e-7,
- 'Trade credit accounting is globally conserved');
+// V15 compensation and shop transactions transfer credits to identifiable
+// citizens and businesses, not just between city ledgers. Conservation
+// must include all three account classes; otherwise a valid wage transfer
+// looks like missing municipal credits even though no money was created.
+const cityCredits=A.s.cities.reduce((v,c)=>v+(c.economy?.ledger||0),0);
+const citizenCredits=A.s.agents.reduce((v,a)=>v+(a.wallet||0),0);
+const businessCredits=(A.s.industryState?.companies||[]).reduce((v,c)=>v+(c.cash||0),0);
+assert(Math.abs(cityCredits+citizenCredits+businessCredits)<1e-6,
+ 'Trade, wage and retail credits are globally conserved across all accounts');
 assert(A.e.detail()?.path,'Taxon inspector must return an actual genealogy');
 assert(A.s.cities.every(c=>c.projects.filter(p=>p.status==='active').every(p=>
  Number.isFinite(p.x)&&Number.isFinite(p.y))),
