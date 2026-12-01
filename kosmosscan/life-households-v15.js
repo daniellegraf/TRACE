@@ -7,7 +7,12 @@
 'use strict';
 function create(){
  let families=[],next=0,careActions=0,foodDistributed=0,events=[],last=-1;
- const byParent=new Map(),homeOccupancy=new Map();
+ const byParent=new Map(),homeOccupancy=new Map(),byMember=new Map();
+ const attach=(id,familyId)=>{
+  const memberships=byMember.get(id)||[];
+  if(!memberships.includes(familyId))memberships.push(familyId);
+  byMember.set(id,memberships);
+ };
  function addEvent(event){
   events.push(event);if(events.length>150)events.shift();
  }
@@ -23,13 +28,14 @@ function create(){
     founded:w.step,originClan:a.clan,cityId:parent.life?.homeCity||null,
     buildingId:null,foodConsumed:0,careEvents:0,history:[]};
    families.push(group);byParent.set(key,group);
+   for(const id of parents)attach(id,group.id);
    addEvent({step:w.step,type:'household-founded',household:group.id,
     actor:parent.id,text:'Släkthushåll #'+group.id+' uppstod ur faktisk reproduktion.'});
    w.life?.record(parent,'household',w.step,
     'Formed household #'+group.id+' with offspring #'+a.id,
     {householdId:group.id,childId:a.id,parentIds:parents},3);
   }
-  group.children.push(a.id);group.members.push(a.id);
+  group.children.push(a.id);group.members.push(a.id);attach(a.id,group.id);
   if(a.life)a.life.householdId=group.id;
   for(const p of [parent,mate])if(p?.life)p.life.householdId=group.id;
   if(group.children.length<=3||group.children.length%6===0){
@@ -103,7 +109,7 @@ function create(){
  }
  function death(a,w){
   if(!a)return;
-  const memberships=families.filter(g=>g.members.includes(a.id));
+  const memberships=(byMember.get(a.id)||[]).map(id=>families[id-1]).filter(Boolean);
   for(const group of memberships.slice(0,8)){
    const event={step:w.step,type:'loss',actor:a.id,cause:a.deathCause};
    group.history.push(event);
@@ -137,9 +143,10 @@ function create(){
    careActions=data.careActions||0;foodDistributed=data.foodDistributed||0;
    events=data.events||[];last=-1;
   }
-  byParent.clear();homeOccupancy.clear();
+  byParent.clear();homeOccupancy.clear();byMember.clear();
   for(const family of families){
    byParent.set(keyOf(family.parents),family);
+   for(const id of family.members)attach(id,family.id);
    if(family.cityId&&family.buildingId){
     const key=family.cityId+':'+family.buildingId;
     homeOccupancy.set(key,(homeOccupancy.get(key)||0)+1);
