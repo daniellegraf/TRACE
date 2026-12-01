@@ -41,7 +41,8 @@ function create(random){
  const companyKind=kind=>kind==='farm'?'agriculture':
   kind==='workshop'?'sawmill':
   kind==='factory'?'fabrication':
-  kind==='exchange'?'market':null;
+  kind==='exchange'?'market':kind==='shop'?'retail':
+  kind==='mall'?'retail-center':null;
  function register(world){
   for(const city of world.cities){
    if(!city.stock)city.stock={food:0,material:0};
@@ -62,7 +63,8 @@ function create(random){
     const company={
      id:++nextCompany,assetId:asset.id,cityId:city.id,kind,
      founder,created:world.step,employees:[],harvested:0,manufactured:0,
-     sold:0,paid:0,transactions:0,productionCost:0,lastProductionMilestone:0,active:true
+     sold:0,paid:0,transactions:0,productionCost:0,lastProductionMilestone:0,
+     inventory:{food:0},cash:0,active:true
     };
     companies.push(company);companyByKey.set(key,company.id);
     boundedEvent({step:world.step,type:'company',company:company.id,
@@ -200,6 +202,68 @@ function create(random){
    if(firm)firm.manufactured+=output;
   }
  }
+ function restockShop(world,city,company){
+  // The actual finished retail business buys physically present farm output.
+  // Debts and credits are recorded with opposing signs; food cannot be cloned.
+  if(!['retail','retail-center'].includes(company.kind))return;
+  const capacity=company.kind==='retail-center'?12:4;
+  if(!company.inventory)company.inventory={food:0};
+  const available=Math.max(0,(city.stock?.food||0)-.7);
+  const purchased=Math.min(.35,available,capacity-(company.inventory.food||0));
+  if(purchased<.015)return;
+  city.stock.food-=purchased;
+  company.inventory.food+=purchased;
+  const cost=purchased*.58;
+  city.economy??={ledger:0};
+  city.economy.ledger=(city.economy.ledger||0)+cost;
+  company.cash=(company.cash||0)-cost;
+  company.productionCost+=cost;
+ }
+ function purchaseFood(group,city,buyer,recipient,quantity,w){
+  if(!group||!buyer||buyer.alive===false||!recipient||recipient.alive===false||
+    !Number.isFinite(quantity)||quantity<=0)return null;
+  const firm=companies.find(c=>c.cityId===city.id&&
+   ['retail','retail-center'].includes(c.kind)&&
+   (c.inventory?.food||0)>=quantity);
+  if(!firm)return null;
+  // A buyer must have credits earned from a real material/food service.
+  // An unfunded household retains the older physical communal food option.
+  const supply=Math.max(.1,(city.stock?.food||0)+(firm.inventory?.food||0));
+  const price=1.05+Math.max(0,2.4-supply)*.24;
+  const due=quantity*price;
+  if((buyer.wallet||0)+1e-8<due)return null;
+  buyer.wallet-=due;firm.cash=(firm.cash||0)+due;
+  firm.inventory.food-=quantity;firm.sold+=quantity;firm.transactions++;
+  const event={step:w.step,type:'retail-purchase',company:firm.id,
+   buyer:buyer.id,recipient:recipient.id,household:group.id,
+   city:city.id,quantity,price:due};
+  if(firm.transactions<4||firm.transactions%18===0){
+   boundedEvent({...event,text:'Hushåll #'+group.id+' köpte '+
+    quantity.toFixed(2)+' verkliga matvaror från butik #'+firm.id+
+    ' för '+due.toFixed(2)+' arbetskrediter.'});
+   w.life?.record(buyer,'retail_purchase',w.step,
+    'Purchased '+quantity.toFixed(2)+' food from business #'+firm.id,
+    {firmId:firm.id,householdId:group.id,recipientId:recipient.id,
+     quantity,paid:due},2);
+  }
+  return event;
+ }
+ function wageForHarvest(a,city,quantity,w){
+  // Only actual named farmworkers producing non-negative net food earn
+  // a claim. Debiting the municipality prevents money creation by UI timers.
+  if(!a||a.alive===false||quantity<=0||!city)return;
+  const wage=Math.min(1,quantity*.68);
+  a.wallet=(a.wallet||0)+wage;
+  city.economy??={ledger:0};
+  city.economy.ledger=(city.economy.ledger||0)-wage;
+  a.totalWages=(a.totalWages||0)+wage;
+  a.wageTasks=(a.wageTasks||0)+1;
+  if(a.wageTasks===1||a.wageTasks%30===0)
+   w.life?.record(a,'paid_farm_work',w.step,
+    'Farm labor produced '+quantity.toFixed(2)+
+    ' food and earned '+wage.toFixed(2)+' balanced credits.',
+    {cityId:city.id,production:quantity,credits:wage},2);
+ }
  function regenerate(world){
   // The forest is not an unlimited dispenser. Growth is local and slow.
   const start=(world.step*97)%SIZE;
@@ -242,6 +306,8 @@ function create(random){
    const city=world.cities[company.cityId-1];
    if(!city)continue;
    if(company.kind==='sawmill'&&world.step%4===0)assign(world,city,company);
+   if(['retail','retail-center'].includes(company.kind)&&world.step%3===0)
+    restockShop(world,city,company);
    if((company.kind==='sawmill'||company.kind==='fabrication')&&world.step%3===0&&
      !processed.has(city.id)){
     manufacture(world,city);processed.add(city.id);
@@ -330,7 +396,7 @@ function create(random){
   // snapshots without generating duplicate enterprises.
   for(const city of world?.cities||[])assetsScanned.set(city.id,0);
  }
- return{setup,step,agentTick,abort,onTrade,forCity,view,snapshot,restore};
+ return{setup,step,agentTick,abort,onTrade,forCity,purchaseFood,wageForHarvest,view,snapshot,restore};
 }
 root.V15Economy={create};
 })(typeof self!=='undefined'?self:globalThis);
