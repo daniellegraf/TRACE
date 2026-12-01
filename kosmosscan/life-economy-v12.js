@@ -31,7 +31,7 @@ function create(random){
   let actor=null,best=Infinity;
   for(let k=0;k<40;k++){
    const a=w.agents[roster.length?roster[(R()*roster.length)|0]-1:(R()*w.agents.length)|0];
-   if(!a||a.clan!==city.clan||a.age<10)continue;
+   if(!a||a.alive===false||a.clan!==city.clan||a.age<10)continue;
    if(onlyAvailable&&(a.deliveryId||a.tradeJobId||a.industryJobId))continue;
    const d=hypot(a,city),score=d+R()*3;
    if(score<best){best=score;actor=a}
@@ -135,7 +135,7 @@ function create(random){
   }
  }
  function agentTick(a,w){
-  if(!a.tradeJobId)return;
+  if(a.alive===false||!a.tradeJobId)return;
   const order=orders.find(o=>o.id===a.tradeJobId);
   if(!order||order.status!=='transit'){a.tradeJobId=null;return;}
   const dest=cityOf(w,order.to);
@@ -166,6 +166,18 @@ function create(random){
     ' från '+source.name+' till '+dest.name+'.',{from:source.id,to:dest.id,actor:a.id,trade:nextTrade});
   }
  }
+ function abort(a,w){
+  if(!a?.tradeJobId)return;
+  const order=orders.find(o=>o.id===a.tradeJobId&&o.status==='transit');
+  if(!order)return;
+  order.status='lost';order.finished=w.step;
+  // Cargo remains removed from source stock and is *not* fabricated at
+  // destination when its real carrier dies. This is a true physical loss.
+  chronicle(w.step,'cargo_loss','Transportör #'+a.id+
+   ' avled; '+order.amount.toFixed(2)+' '+order.kind+' gick förlorade.',
+   {actor:a.id,order:order.id,quantity:order.amount,kind:order.kind});
+  a.tradeJobId=null;
+ }
  function step(w){
   if(!w.cities.length)return;
   localProduction(w);
@@ -194,7 +206,7 @@ function create(random){
   producedMaterial=s?.producedMaterial||0;goodsMoved=s?.goodsMoved||0;
   completed=s?.completed||0;memo.length=0;memo.push(...(s?.memo||[]));
  }
- return{step,agentTick,view,snapshot,restore};
+ return{step,agentTick,abort,view,snapshot,restore};
 }
 root.V12Economy={create};
 })(typeof self!=='undefined'?self:globalThis);
