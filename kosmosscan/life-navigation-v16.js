@@ -118,7 +118,7 @@ function create(options){
     const value=cost[i]+Math.hypot(dx,dy)*roadCost*slope;
     if(value>=cost[j])continue;
     cost[j]=value;parent[j]=i;
-    const heuristic=Math.hypot(gx-nx,gy-ny)*(roads?.48:1);
+    const heuristic=Math.hypot(gx-nx,gy-ny)*(roads?0.48:1);
     push(j,value+heuristic);
    }
   }
@@ -176,7 +176,7 @@ function create(options){
    return{x:neighbor.x,y:neighbor.y,reason:'hunt'};
   const mode=kind==='fish'?'water':kind==='bird'?'air':'land';
   const radius=kind==='cow'?7:kind==='human'?7:kind==='bird'?12:6;
-  let best={x:a.x,y:a.y,reason:'feeding'},score=-Infinity;
+  let best={x:a.x,y:a.y,reason:'feeding',score:-Infinity};
   for(let dy=-radius;dy<=radius;dy+=2)for(let dx=-radius;dx<=radius;dx+=2){
    const x=clamp(Math.floor(a.x+dx),0,W-1),y=clamp(Math.floor(a.y+dy),0,H-1);
    if(!pass(x,y,mode))continue;
@@ -217,7 +217,8 @@ function create(options){
    }
    path=a.navPath;
   }
-  if(!path?.length){a.activity='blocked: '+(target.reason||'destination');return 0;}
+  if(!path?.length){if(a.cognition&&target.reason===a.cognition.goal)a.cognition.target=null;
+   a.activity='blocked: '+(target.reason||'destination');return 0;}
   a.activity=target.reason||'travel';
   let remaining=clamp(baseSpeed,0,mode==='air'?4:mode==='boat'?3.5:3);
   const beforeX=a.x,beforeY=a.y;
