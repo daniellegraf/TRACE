@@ -72,14 +72,20 @@ function form(data){
   if((m.manipulation||0)>.60&&limbs>=6)return'cephalopod';
   return'fish';
  }
- if(kind==='glider' || (m.gliding||0)>.46){
+ if(kind==='glider'||(m.gliding||0)>.46||
+   (m.feathers||0)>.83&&(m.limbPairs||2)<=2){
   return (m.predation||0)>.68?'bat':'bird';
  }
- if((m.symmetry||data.symmetry)&&limbs>=2 &&
-  (m.manipulation||0)>.48&&(m.motor||0)>.60&&(m.sensing||0)>.48){
+ // Human-like bipedal appearance requires real inherited upright posture,
+ // at least two functional limb pairs and sufficient sensing/manipulation.
+ const posture=m.posture??.5,limbPairs=m.limbPairs??2;
+ if((m.symmetry||data.symmetry)&&limbs>=2&&limbPairs<=2&&
+  (m.manipulation||0)>.40&&(m.motor||0)>.57&&
+  (m.sensing||0)>.26&&posture>.63){
   return'biped';
  }
- if(limbs>=7||(segments>26&&(m.armor||0)>.32))return'arthropod';
+ if(limbPairs>=3&&(m.motor||0)>.37||limbs>=9&&posture<.65||
+   (segments>30&&(m.armor||0)>.52))return'arthropod';
  if((m.armor||0)>1.1&&(m.motor||0)<1.9)return'armored';
  if(limbs>=3||kind==='walker'||kind==='crawler'){
   return (m.predation||0)>.43||trophic==='predator'?'hunter':'herbivore';
@@ -310,7 +316,7 @@ function sprite(data){
  ctx.save();ctx.translate(0,7);
  // A genome's maturity determines body growth. Infants share recognizable
  // parental morphology, not a random new unrelated shape.
- const growth=.42+stage*.58;
+ const growth=.45+stage*.55;
  ctx.translate(128,140);ctx.scale(growth,growth);ctx.translate(-128,-140);
  switch(t.type){
   case'biped':drawBiped(ctx,t);break;
