@@ -53,7 +53,8 @@ function create(){
   const city=cityId?w.cities[cityId-1]:null;if(!city)return;
   group.cityId=cityId;
   for(const house of city.assets||[]){
-   if(house.kind!=='dwelling')continue;
+   if(!['dwelling','midrise','highrise'].includes(house.kind))continue;
+   if(house.kind==='highrise'&&(city.stock?.energy||0)<.05)continue;
    const key=city.id+':'+house.id;
    const occupied=homeOccupancy.get(key)||0;
    const maximum=Math.max(1,Math.floor(house.capacity||1));
@@ -70,6 +71,13 @@ function create(){
  }
  function actualCare(w,group){
   const city=w.cities[group.cityId-1];if(!city||!group.buildingId)return;
+  const home=(city.assets||[]).find(a=>a.id===group.buildingId);
+  if(home?.kind==='highrise'){
+   // Mechanical vertical transport and circulation need actual electrical
+   // power; a high-rise does not become an infinite free residential unit.
+   if((city.stock?.energy||0)<.015)return;
+   city.stock.energy-=.015;
+  }
   const food=city.stock?.food||0;if(food<.1)return;
   const caregiver=group.parents.map(id=>w.agents[id-1]).find(p=>p&&
    p.alive!==false&&Math.hypot(p.x-city.x,p.y-city.y)<34);
