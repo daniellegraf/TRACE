@@ -453,8 +453,11 @@ function individualTick(a){
  }
  const c=clans[a.clan];
  // Civilization's prerequisite is developed organism capabilities, never only elapsed time.
- if(a.age%20===0&&a.g.cells>=2&&a.g.brain.length>=4&&a.fitness>.0001){
-  c.bioReadiness=Math.min(40,c.bioReadiness+.012*a.g.curiosity*(Math.min(8,a.g.cells)/3));
+ if(a.age%12===0&&a.g.cells>=2&&a.g.brain.length>=3&&
+  (a.lifeKind==='human'||!a.lifeKind)&&a.learning.actions>=12){
+  // Human learning and actual lived experience unlock civic coordination.
+  c.bioReadiness=Math.min(40,c.bioReadiness+.082*(.65+a.g.curiosity)*
+   (Math.min(8,a.g.cells)/3));
   c.educated++;
  }
  if(cultureEnabled&&n&&n.clan===a.clan&&rand()<.021*a.g.speech){
@@ -544,11 +547,13 @@ function gainSkill(c,k){
  return true;
 }
 function cityName(c){return c.name+'-'+pick(['ara','os','en','kal','ima','tor','esh']);}
-function foundingSite(c){
+function foundingSite(c,founder=null){
  for(let j=0;j<32;j++){
-  const anchor=c.cities.length?cities[pick(c.cities)-1]:null;
-  const x=mod((anchor?.x??c.x)+between(-29,29),W);
-  const y=mod((anchor?.y??c.y)+between(-23,23),H);
+  const anchor=founder||(c.cities.length?cities[pick(c.cities)-1]:null);
+  const span=founder?12:29;
+  const x=mod((anchor?.x??c.x)+between(-span,span),W);
+  const y=mod((anchor?.y??c.y)+between(-span*.85,span*.85),H);
+  if(founder&&NV16&&!NV16.route(founder,{x,y},'land',false))continue;
   if(terrain[pos(x,y)]===0||nutrition[pos(x,y)]+.3*water[pos(x,y)]<.23)continue;
   if(cities.some(t=>Math.hypot(t.x-x,t.y-y)<7.2))continue;
   return{x,y};
@@ -557,7 +562,7 @@ function foundingSite(c){
 }
 function foundCity(c,founder=null){
  if(c.tech[1]<.16||c.tech[3]<.16||c.resources.material<6)return false;
- const location=foundingSite(c);if(!location)return false;
+ const location=foundingSite(c,founder);if(!location)return false;
  const city={id:cities.length+1,clan:c.id,name:cityName(c),x:location.x,y:location.y,
   level:1,structures:0,homes:0,farms:0,observatories:0,shipyards:0,library:0,
   workshops:0,power:0,roads:0,wealth:2,stored:0,land:1,style:c.architectureStyle,
