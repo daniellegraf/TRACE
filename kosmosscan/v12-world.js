@@ -698,6 +698,8 @@ function renderCityDetails(city,full){
  const text=document.createElement('p');text.textContent=(city.assetCount||city.assets?.length||0)+' färdigställda byggnader, '+(city.works?.length||0)+' aktiva byggprojekt. Alla objekt tillhör simulationens världstillstånd.';place.append(text);
  const h3=document.createElement('h3');h3.textContent='STADENS FAKTISKA DATA';place.append(h3);
  [['Samhälle',city.clanName],['Registrerade invånare',fmt(city.registeredResidents||0)],
+ ['Flerbostadshus',fmt(city.midrises||0)],['Höghus',fmt(city.highrises||0)],
+ ['Butiker',fmt(city.shops||0)],['Handelscentrum',fmt(city.malls||0)],
  ['Regional populationsuppskattning',fmt(city.population)],['Stadsnivå',city.level],['Bostäder',city.homes],['Gårdar',city.farms],['Verkstäder',city.workshops],['Forskningshus',city.library],['Lokalt material',Number(city.inventory?.material||0).toFixed(1)],
  ['Lokal föda',Number(city.inventory?.food||0).toFixed(1)],
  ['Marknadsform',city.market?.regime||'gemensam'],['Lagerregel: föda',Number(city.market?.reserveFood||0).toFixed(1)],
@@ -1135,7 +1137,7 @@ function updatePanel(){
  const firms=$('companyBody');firms.replaceChildren();
  const industryEvents=$('industryFeed');industryEvents.replaceChildren();
  if(activePane==='economy'){
-  const kinds={sawmill:'SÅGVERK',fabrication:'INDUSTRI',agriculture:'JORDBRUK',market:'HANDEL'};
+  const kinds={sawmill:'SÅGVERK',fabrication:'INDUSTRI',agriculture:'JORDBRUK',market:'HANDEL',retail:'LIVSMEDELSBUTIK','retail-center':'HANDELSCENTRUM'};
   const cityNames=new Map((frame.sites||[]).map(x=>[x.id,x.name]));
   for(const firm of (industry.companyOverview||[]).slice(-20).reverse()){
    const article=document.createElement('article');article.className='object-card';
@@ -1147,7 +1149,9 @@ function updatePanel(){
    info.textContent='Grundare '+(firm.founder?'#'+firm.founder:'kollektiv verksamhet')+
     ' · byggnad #'+firm.assetId+
     ' · bearbetat '+Number(firm.manufactured||0).toFixed(2)+
-    ' · sålt '+Number(firm.sold||0).toFixed(2);
+    ' · sålt '+Number(firm.sold||0).toFixed(2)+
+    ' · verkligt matlager '+Number(firm.inventory?.food||0).toFixed(2)+
+    ' · kreditbalans '+Number(firm.cash||0).toFixed(2);
    article.append(label,h,info);firms.append(article);
   }
   if(!(industry.companyOverview||[]).length)
