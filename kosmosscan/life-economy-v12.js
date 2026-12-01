@@ -57,6 +57,7 @@ function create(random){
      const gain=value*(1+Math.min(1.6,(a.body?.processing||0)*.32));
      city.stock.food=(city.stock.food||0)+gain;e.production+=gain;
      e.harvested+=gain;producedFood+=gain;localTasks++;
+     w.industry?.wageForHarvest(a,city,gain,w);
     }
    }
    if(workshops>0&&e.oreRemaining>0&&R()<.50){
