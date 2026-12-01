@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#111d20">
-<meta name="description" content="KOSMOSSCAN V15 Living World Alpha — artificial evolution, families, persistent cities, transport, commerce, energy, cultures and historical lives.">
+<meta name="description" content="KOSMOSSCAN V16 Habitats & Purposeful Motion — artificial evolution, human settlers, ecosystems, persistent cities, transport, commerce, energy, cultures and historical lives.">
 <title>KOSMOSSCAN V16 — Living World · Evolution & Generations</title>
 <link rel="stylesheet" href="./v12-world.css?rev=16-2-portrait-layout">
 </head>
@@ -28,7 +28,8 @@
   <button id="centerBtn" class="wide" title="Centrera på faktisk bebyggelse" aria-label="Centrera">◎ <span class="tool-verbose">CENTRERA</span></button>
   <button id="followBtn" title="Följ största stad" aria-label="Följ största stad">⌖ <span class="tool-verbose">FÖLJ</span></button>
   <button id="layersBtn" title="Välj världslager" aria-label="Välj världslager">▥ <span class="tool-verbose">LAGER</span></button>
-  <button id="surpriseBtn" class="wide life-discovery" title="Upptäck en slumpmässig verklig organism" aria-label="Slumpmässig individ">✦ <span class="tool-verbose">RANDOM LIFE</span></button>
+  <button id="findHumanBtn" class="wide life-discovery" title="Hitta och följ en verklig simulerad människa" aria-label="Hitta människa">♙ <span class="tool-verbose">HITTA MÄNNISKA</span></button>
+   <button id="surpriseBtn" class="wide life-discovery" title="Upptäck en slumpmässig verklig organism" aria-label="Slumpmässig individ">✦ <span class="tool-verbose">RANDOM LIFE</span></button>
   <button id="notableBtn" class="wide" title="Utforska faktiska ovanliga individuella liv" aria-label="Intressant individ">✧ <span class="tool-verbose">INTERESTING LIFE</span></button>
   <button id="turboMapBtn" title="Snabbspola den levande simulationen ×1000 (målhastighet)" aria-label="Tidsacceleration ×1000" aria-pressed="false">⚡ <span class="tool-verbose">×1000 TID</span></button>
  </div>
@@ -74,6 +75,7 @@
  <section class="pane active" data-pane="overview">
  <div class="metric-row">
   <article><span>LEVANDE ORGANISMER</span><strong id="mPopulation">—</strong><small>Individer som fortfarande agerar</small></article>
+   <article><span>MÄNNISKOR</span><strong id="mHumans">—</strong><small>Ärftlig startpopulation · verklig lokal rörelse</small></article>
   <article><span>FÖDDA AVKOMMOR</span><strong id="mBirths">—</strong><small>Registrerade biologiska födslar</small></article>
   <article><span>AVLIDNA INDIVIDER</span><strong id="mDeaths">—</strong><small>Historiska identiteter bevaras</small></article>
   <article><span>SLÄKTHUSHÅLL</span><strong id="mHouseholds">—</strong><small>Föräldraskap och bostäder</small></article>
