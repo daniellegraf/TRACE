@@ -304,7 +304,7 @@ function create(random){
   if(city.stock.material<minMaterial)return;
   const perk=(p.drive.creation*.8+p.drive.cooperation*.25+p.skill[project.tech]*.7);
   // Real morphology changes what citizens can manipulate and build.
-  const invested=.21+perk*.52+Math.min(1.2,a.g.brain.length*.018)+
+  const invested=.40+perk*.74+Math.min(1.2,a.g.brain.length*.025)+
     Math.min(.56,(p.vocation?.work||0)*.008)+
     Math.min(.75,(a.body?.manipulation||0)*.28);
   const materialUse=Math.min(city.stock.material,
@@ -482,9 +482,9 @@ function exploration(a,c,city,w){
    {name:'study',score:p.drive.research*.8+(city?.library||0)*.008+.17+
        (c.tech.filter(v=>v>=.16).length<12?.35:.08)},
    {name:'explore',score:p.drive.exploration*.8+Math.max(0,.5-energy)*.4+.2},
-   {name:'harvest',score:.32+Math.max(0,14-resources.material)*.075+p.drive.exploration*.2},
+   {name:'harvest',score:.42+Math.max(0,25-resources.material)*.085+p.drive.exploration*.2},
    {name:'design',score:p.drive.invention*.65+p.drive.creation*.2+.12},
-   {name:'work',score:p.drive.creation*.8+p.drive.cooperation*.15+((city?.projects||[]).some(x=>x.status==='active')?.34:0)},
+   {name:'work',score:p.drive.creation*.8+p.drive.cooperation*.15+((city?.projects||[]).some(x=>x.status==='active')?.80:0)},
    {name:'teach',score:p.drive.cooperation*.85+.1},
    {name:'debate',score:p.drive.cooperation*.22+p.drive.invention*.15+
       ((city?.projects||[]).some(z=>z.status==='active')?.27:0)+
@@ -511,8 +511,9 @@ function exploration(a,c,city,w){
   const n=w.agents.length;
   if(!n)return;
   for(let i=0;i<iterations;i++){
-   const id=w.livingIds?.length?
-    w.livingIds[Math.floor(R()*w.livingIds.length)]:1+Math.floor(R()*n);
+   const pool=Array.isArray(w.citizenIds)?w.citizenIds:w.livingIds;
+   if(Array.isArray(w.citizenIds)&&!pool.length)return;
+   const id=pool?.length?pool[Math.floor(R()*pool.length)]:1+Math.floor(R()*n);
    const a=w.agents[id-1];
    if(!a||a.alive===false||(a.lifeKind&&a.lifeKind!=='human')||a.age<14||a.deliveryId||a.industryJobId||a.tradeJobId)continue;
    const c=w.clans[a.clan];if(!c)continue;
