@@ -777,14 +777,14 @@ function inspectAt(px,py){
  if(found){openCity(found.city);return}
  inspectLife();
 }
-function drawPhenotype(body,identity=1){
+function drawPhenotype(body,identity=1,maturity=1,speciesId=null){
  const cvs=document.createElement('canvas');cvs.className='dna';
  cvs.width=360;cvs.height=320;
  if(window.KosmosAnatomyV16&&body?.nodes?.length){
   window.KosmosAnatomyV16.portrait(cvs.getContext('2d'),
-   {id:identity,speciesId:body.speciesId||identity,
+   {id:identity,speciesId:speciesId||body.speciesId||identity,
     nodes:body.nodes,segments:body.segments,limbs:body.appendages,
-    color:body.color,maturity:1,locomotion:body.locomotion,
+    color:body.color,maturity,locomotion:body.locomotion,
     trophic:body.trophic,morphology:{...(body.functions||{}),
     symmetry:body.symmetry}},360,320);
   return cvs;
@@ -813,7 +813,7 @@ function showOrganism(agent){
  const tag=document.createElement('small');tag.textContent='INDIVID · GEN '+agent.gen;out.append(tag);
  const h=document.createElement('h2');h.textContent=
   (agent.agency?.name?agent.agency.name+' · ':'')+'Organism #'+agent.id;out.append(h);
- out.append(drawPhenotype(agent.body,agent.id));
+ out.append(drawPhenotype(agent.body,agent.id,agent.maturity??1,agent.speciesId));
  const em=agent.emergence||{};
  const morphologyName=window.KosmosAnatomyV16?.classify({
   id:agent.id,segments:agent.body?.segments,limbs:agent.body?.appendages,
@@ -827,7 +827,10 @@ function showOrganism(agent){
   fish:'Fisklik kroppsform',cephalopod:'Bläckfisklik kroppsform',
   arthropod:'Leddjurslik kroppsform',armored:'Pansrad djurform',
   flora:'Växtlik kroppsform',lifeform:'Unik organism'}[morphologyName]||'Unik organism';
- const rows=[['Kroppsplan',labelMorph],['Livsstatus',agent.alive===false?'Avliden':'Levande'],
+ const rows=[['Kroppsplan',labelMorph],
+ ['Tillväxt / mognad',Math.round((agent.maturity??1)*100)+' %'],
+ ...(agent.litterSize>1?[['Födelsekull',agent.litterOrder+' av '+agent.litterSize+' syskon']]:[]),
+ ['Livsstatus',agent.alive===false?'Avliden':'Levande'],
  ['Biologisk ålder',agent.life?.state?.age||0],
  ['Artens förväntade livslängd (individmodell)',agent.lifeSpan||'—'],
  ...(agent.alive===false?[['Dödssteg',agent.diedTick],['Dokumenterad dödsorsak',agent.deathCause||'—']]:[]),
