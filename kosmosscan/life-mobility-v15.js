@@ -96,7 +96,7 @@ function create(random){
    possible.push({mode:'cart',route:roads});
   return possible;
  }
- function assign(w,from,to,actor,requested){
+ function assign(w,from,to,actor,requested,kind='material'){
   const stock=from.stock||{};
   // No access to built infrastructure => walk, never draw a fake vehicle.
   const possible=chooseModes(from,to,w);
@@ -105,7 +105,8 @@ function create(random){
    if(requested>spec.capacity)continue;
    let vehicle=fleet.find(v=>v.owner===from.id&&v.mode===plan.mode&&
     v.status==='idle'&&v.garageCity===from.id&&v.condition>.14);
-   if(!vehicle&&((stock.material||0)>=spec.cost+.1)){
+   if(!vehicle&&((stock.material||0)>=spec.cost+.1+
+     (kind==='material'?requested:0))){
     stock.material-=spec.cost;
     vehicle={id:++nextVehicle,mode:plan.mode,owner:from.id,builder:actor.id,
      created:w.step,driver:null,status:'idle',garageCity:from.id,capacity:spec.capacity,
