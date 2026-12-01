@@ -21,7 +21,8 @@ function create(random){
    c.name.slice(0,8).toLowerCase();
  }
  function recordAction(a,action,city,w){
-  if(!a||a.alive===false||!city||!readiness(city))return;
+  if(!a||a.alive===false||!city||!readiness(city)||
+   Math.hypot(a.x-city.x,a.y-city.y)>30)return;
   if(!['teach','debate','study','explore'].includes(action))return;
   const k=key(city,a.clan);
   const rec=actions.get(k)||{teach:0,debate:0,study:0,explore:0,agents:[]};
@@ -48,7 +49,7 @@ function create(random){
      innovation:Math.round((clan.research||0)*100)/100,
      memory:rec.teach/(total||1),dissent:rec.debate/(total||1)},
     publicMeetings:1,knowledgeTransferred:0,aidDistributed:0,
-    historicalActions:total};
+    historicalActions:total,memorials:0};
    cultures.push(group);collectiveAssemblies++;
    memo({type:'founding',step:w.step,city:city.id,actor:a.id,culture:group.id,
     text:'Individerna '+members.slice(0,3).map(id=>'#'+id).join(', ')+
@@ -83,7 +84,7 @@ function create(random){
   // Cultural transmission is conditional on actual encounter, communication,
   // and a real existing member. No global membership assignments.
   const source=(a.culturalAffiliations||[]).find(id=>
-   cultures.some(c=>c.id===id&&c.members.includes(a.id)));
+   cultures.some(c=>c.id===id));
   if(!source||b.culturalAffiliations?.includes(source)||R()>.04*(a.g?.speech||.4))return;
   const group=cultures.find(c=>c.id===source);
   if(!group||group.members.length>=5000)return;
@@ -112,7 +113,9 @@ function create(random){
    (deceased.culturalAffiliations||[]).includes(c.id));
   if(!group)return null;
   ceremony.traditionId=group.id;
-  group.publicMeetings++;
+  group.publicMeetings++;group.memorials=(group.memorials||0)+1;
+  if(group.memorials>=4&&group.category==='shared-memory')
+   group.category='ritual-belief';
   memo({type:'remembrance',step:ceremony.step,city:ceremony.cityId,
    actor:deceased.id,culture:group.id,
    text:'Minneshögtiden för #'+deceased.id+' knöts till '+group.name+'.'});
