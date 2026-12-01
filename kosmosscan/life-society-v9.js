@@ -477,7 +477,10 @@ function exploration(a,c,city,w){
   const n=w.agents.length;
   if(!n)return;
   for(let i=0;i<iterations;i++){
-   const a=w.agents[Math.floor(R()*n)];if(!a||a.age<14||a.deliveryId)continue;
+   const id=w.livingIds?.length?
+    w.livingIds[Math.floor(R()*w.livingIds.length)]:1+Math.floor(R()*n);
+   const a=w.agents[id-1];
+   if(!a||a.alive===false||a.age<14||a.deliveryId||a.industryJobId||a.tradeJobId)continue;
    const c=w.clans[a.clan];if(!c)continue;
    const p=agent(a);
    if(!c.socialRoster)c.socialRoster=[];
@@ -521,7 +524,7 @@ function exploration(a,c,city,w){
   const agents=[];
   if(city.activity){
    const ids=[...new Set(city.activity.map(x=>x.actor).filter(Boolean))].slice(0,25);
-   for(const id of ids){const a=w.agents[id-1];if(a&&a.clan===c.id)agents.push(citizen(a));}
+   for(const id of ids){const a=w.agents[id-1];if(a&&a.alive!==false&&a.clan===c.id)agents.push(citizen(a));}
   }
   const active=(city.projects||[]).filter(p=>p.status==='active');
   // This is a descriptive classification based on existing capabilities,
