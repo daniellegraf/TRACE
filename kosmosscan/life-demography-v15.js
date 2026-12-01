@@ -116,7 +116,7 @@ function create(seed=1){
    const city=world.cities[a.life.homeCity-1];
    if(city)city.registeredPopulation=Math.max(0,(city.registeredPopulation||0)-1);
   }
-  world.emergence?.death(a,world.step);
+  if(world.emergence?.death(a,world.step))extinctions++;
   world.life?.record(a,'death',world.step,
    'Individual #'+a.id+' died; recorded cause: '+cause,
    {cause,x:a.x,y:a.y,age:a.age,speciesId:a.speciesId},5);
@@ -156,7 +156,7 @@ function create(seed=1){
   living=living.filter(id=>world.agents[id-1]?.alive!==false);
   for(let i=0;i<living.length;i++)world.agents[living[i]-1].livingSlot=i;
  }
- function view(){return{living:living.length,births,deaths,funerals,
+ function view(){return{living:living.length,births,deaths,funerals,extinctions,
   recordedDead:deaths,legacyImmortality:legacy,causes:{...causes},
   recent:records.slice(-12).reverse()};}
  return{init,register,isAlive,activeIds,count,pick,tick,die,snapshot,restore,view};
