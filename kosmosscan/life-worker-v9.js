@@ -439,6 +439,11 @@ function individualTick(a){
   const grown=G7.phenotype(a.g.bio,a.maturity);
   a.body=grown.functions;a.bodyScore=grown.score;a.g.cells=grown.segments;
   a.trophic=grown.trophic;a.locomotion=grown.locomotion;
+  // Maturing bodies retain the locomotion of their inherited life form.
+  if(a.lifeKind==='fish')a.locomotion='swimmer';
+  else if(a.lifeKind==='bird')a.locomotion='glider';
+  else if(a.lifeKind==='plant')a.locomotion='sessile';
+  else if(a.lifeKind==='human'||a.lifeKind==='cow')a.locomotion='walker';
   maxCells=Math.max(maxCells,grown.segments);
  }
  if(a.age%85===0&&a.g.brain.length<28&&mutationEnabled&&rand()<(.03+.04*a.g.bio.brainGrowth)*a.g.curiosity){
