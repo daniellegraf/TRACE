@@ -31,7 +31,7 @@ function create(random){
   let actor=null,best=Infinity;
   for(let k=0;k<40;k++){
    const a=w.agents[roster.length?roster[(R()*roster.length)|0]-1:(R()*w.agents.length)|0];
-   if(!a||a.alive===false||a.clan!==city.clan||a.age<10)continue;
+   if(!a||a.alive===false||(a.lifeKind&&a.lifeKind!=='human')||a.clan!==city.clan||a.age<10)continue;
    if(onlyAvailable&&(a.deliveryId||a.tradeJobId||a.industryJobId))continue;
    const d=hypot(a,city),score=d+R()*3;
    if(score<best){best=score;actor=a}
@@ -127,8 +127,8 @@ function create(random){
    if(!actor)continue;
    const amount=Math.min(2.4,available,Math.max(.5,3.8-(dest.stock?.[kind]||0)));
    if(amount<.65)continue;
-   const transport=w.mobility?.assign(w,city,dest,actor,amount,kind)||
-    {vehicleId:null,mode:'walk',route:[[city.x,city.y],[dest.x,dest.y]]};
+   const transport=w.mobility?w.mobility.assign(w,city,dest,actor,amount,kind):null;
+   if(!transport)continue; // No magic walk across a water barrier.
    city.stock[kind]-=amount; // Physical inventory now belongs to the actual carrier.
    const order={id:++nextOrder,from:city.id,to:dest.id,kind,amount,
     actor:actor.id,x:actor.x,y:actor.y,status:'transit',created:w.step,
@@ -158,6 +158,9 @@ function create(random){
   const delta=Math.atan2(target.y-a.y,target.x-a.x);
   const dir=Math.atan2(Math.sin(delta-a.angle),Math.cos(delta-a.angle));
   a.angle+=dir*.52;
+  a.navTarget={x:target.x,y:target.y};
+  a.navRoute=order.route||null;
+  a.navTravelMode=order.mode==='walk'?null:order.mode;
   if(hypot(a,dest)<1.9){
    ensure(dest,w);dest.stock[order.kind]=(dest.stock[order.kind]||0)+order.amount;
    dest.economy.received++;dest.economy.transactions++;
