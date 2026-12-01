@@ -402,9 +402,9 @@ function drawCreatures(now){
   const p=coord(a.x,a.y);
   if(!inScreen(p,30)||a.alpha<.03)continue;
   ctx.save();ctx.globalAlpha=a.alpha;
-  const nodes=a.data.nodes||[],sz=clamp(2+view.zoom*1.72,3,33),hue=a.data.color||185;
-  if(window.KosmosArtV13){
-   window.KosmosArtV13.organism(ctx,a.data,p,sz,now,id===followAgentId);
+  const nodes=a.data.nodes||[],sz=clamp(7+Math.pow(view.zoom,1.35)*1.5,8,72),hue=a.data.color||185;
+  if(window.KosmosAnatomyV16||window.KosmosArtV13){
+   (window.KosmosAnatomyV16||window.KosmosArtV13).organism(ctx,a.data,p,sz,now,id===followAgentId);
    ctx.restore();continue;
   }
   ctx.translate(p.x,p.y);ctx.rotate(a.data.heading||0);
@@ -763,7 +763,17 @@ function inspectAt(px,py){
  }
 }
 function drawPhenotype(body,identity=1){
- const cvs=document.createElement('canvas');cvs.className='dna';cvs.width=340;cvs.height=180;
+ const cvs=document.createElement('canvas');cvs.className='dna';
+ cvs.width=360;cvs.height=320;
+ if(window.KosmosAnatomyV16&&body?.nodes?.length){
+  window.KosmosAnatomyV16.portrait(cvs.getContext('2d'),
+   {id:identity,speciesId:body.speciesId||identity,
+    nodes:body.nodes,segments:body.segments,limbs:body.appendages,
+    color:body.color,maturity:1,locomotion:body.locomotion,
+    trophic:body.trophic,morphology:{...(body.functions||{}),
+    symmetry:body.symmetry}},360,320);
+  return cvs;
+ }
  if(window.KosmosArtV13&&body?.nodes?.length){
   window.KosmosArtV13.organism(cvs.getContext('2d'),
     {id:identity,nodes:body.nodes,segments:body.segments,color:body.color,
@@ -790,7 +800,19 @@ function showOrganism(agent){
   (agent.agency?.name?agent.agency.name+' · ':'')+'Organism #'+agent.id;out.append(h);
  out.append(drawPhenotype(agent.body,agent.id));
  const em=agent.emergence||{};
- const rows=[['Livsstatus',agent.alive===false?'Avliden':'Levande'],
+ const morphologyName=window.KosmosAnatomyV16?.classify({
+  id:agent.id,segments:agent.body?.segments,limbs:agent.body?.appendages,
+  locomotion:agent.body?.locomotion,trophic:agent.body?.trophic,
+  morphology:{...(agent.body?.functions||{}),symmetry:agent.body?.symmetry}
+ })||'okänd';
+ const labelMorph={biped:'Tvåbent, människolik kroppsform',
+  hunter:'Fyrbent rovdjurslik kroppsform',
+  herbivore:'Fyrbent växtätarlik kroppsform',
+  bird:'Fågellik kroppsform',bat:'Fladdermuslik kroppsform',
+  fish:'Fisklik kroppsform',cephalopod:'Bläckfisklik kroppsform',
+  arthropod:'Leddjurslik kroppsform',armored:'Pansrad djurform',
+  flora:'Växtlik kroppsform',lifeform:'Unik organism'}[morphologyName]||'Unik organism';
+ const rows=[['Kroppsplan',labelMorph],['Livsstatus',agent.alive===false?'Avliden':'Levande'],
  ['Biologisk ålder',agent.life?.state?.age||0],
  ['Artens förväntade livslängd (individmodell)',agent.lifeSpan||'—'],
  ...(agent.alive===false?[['Dödssteg',agent.diedTick],['Dokumenterad dödsorsak',agent.deathCause||'—']]:[]),
@@ -1241,8 +1263,8 @@ function openPanel(p){
  if(frame)updatePanel();
 }
 function initWorker(supplied,restore){
- worker?.terminate();worker=new Worker('./life-worker-v9.js?rev=15-1-industries');
- seed=Number(supplied)>>>0||119073;sampleMap.clear();window.KosmosArtV13?.clear();window.KosmosPlanetV14?.clear();terrainLOD?.dispose();terrainLOD=null;frame=null;geography=null;terrainCanvas=null;centered=false;
+ worker?.terminate();worker=new Worker('./life-worker-v9.js?rev=16-1-longevity-litters');
+ seed=Number(supplied)>>>0||119073;sampleMap.clear();window.KosmosAnatomyV16?.clear();window.KosmosArtV13?.clear();window.KosmosPlanetV14?.clear();terrainLOD?.dispose();terrainLOD=null;frame=null;geography=null;terrainCanvas=null;centered=false;
  selectedCity=null;selectedAgent=null;followAgentId=0;cameraOverride=false;follow=true;paused=false;
  timeScale=Number(restore?.timeScale)||1;
  $('timeScaleSelect').value=String(timeScale);
