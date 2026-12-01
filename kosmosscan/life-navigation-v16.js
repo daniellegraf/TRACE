@@ -16,6 +16,10 @@ function create(options){
  let roadMask=null,roadSignature='',routeSearches=0,blockedCrossings=0;
  function habitat(a){
   const k=a?.lifeKind;
+  if(a?.ecoHabitat==='water')return 'fish';
+  if(a?.ecoHabitat==='air')return 'bird';
+  if(a?.ecoHabitat==='rooted')return 'plant';
+  if(a?.ecoHabitat==='land')return 'animal';
   if(k==='human'||k==='cow'||k==='fish'||k==='bird'||k==='plant')return k;
   if(a?.locomotion==='swimmer')return 'fish';
   if(a?.locomotion==='glider')return 'bird';
@@ -163,22 +167,34 @@ function create(options){
   if(kind==='plant')return{x:a.x,y:a.y,reason:'rooted'};
   const clan=w.clans?.[a.clan];
   if(kind==='human'&&clan?.cities?.length){
-   const city=w.cities[clan.cities[((Math.floor((time+a.id*13)/180))%clan.cities.length)]-1];
+   const city=clan.cities.map(id=>w.cities[id-1]).filter(Boolean)
+    .sort((a,b)=>Math.hypot(a.x-home.x,a.y-home.y)-Math.hypot(b.x-home.x,b.y-home.y))[0];
    if(city){
     const buildings=(city.assets||[]).filter(s=>Number.isFinite(s.x)&&Number.isFinite(s.y));
-    const shift=Math.floor((time+a.id*11)/36)%4;
-    const targets=buildings.filter(s=>shift===0?['home','housing','commons'].includes(s.kind):
-     shift===1?['farm','factory','workshop'].includes(s.kind):
-     shift===2?['store','shopping-center','retail','market'].includes(s.kind):
-     ['transport','academy','commons'].includes(s.kind));
-    const destination=targets[a.id%Math.max(1,targets.length)]||city;
-    return{x:destination.x,y:destination.y,reason:shift===0?'home':shift===1?'work':shift===2?'shopping':'community'};
+    const shift=Math.floor((time+a.id*97)/160)%4;
+    const targets=buildings.filter(s=>shift===0?['dwelling','midrise','highrise'].includes(s.kind):
+     shift===1?['farm','factory','workshop','power'].includes(s.kind):
+     shift===2?['shop','mall','exchange'].includes(s.kind):
+     ['transport','academy','commons','council','clinic'].includes(s.kind));
+    const destination=targets[(a.id*37)%Math.max(1,targets.length)]||buildings[(a.id*13+shift*7)%Math.max(1,buildings.length)];
+    // Architectural plots use coordinates local to the settlement. The map
+    // renderer multiplies them by this very scale; navigation must do so too.
+    const radius=Math.min(13,2.4+Math.sqrt(city.assets?.length||1)*.39);
+    const spread=2+((a.id*17)%7)*.34,theta=a.id*2.399963;
+    const x=destination?city.x+destination.x*radius:city.x+Math.cos(theta)*spread;
+    const y=destination?city.y+destination.y*radius:city.y+Math.sin(theta)*spread;
+    const viable=pass(x,y,'land')?{x,y}:nearest(x,y,'land');
+    return{...(viable||{x:city.x,y:city.y}),reason:shift===0?'home':shift===1?'work':shift===2?'shopping':'community'};
    }
   }
   if(kind==='human'&&clan){
    const anchor=nearest(clan.x,clan.y,'land');
-   if(anchor&&Math.hypot(a.x-anchor.x,a.y-anchor.y)<26&&time%110>72)
-    return{x:anchor.x,y:anchor.y,reason:'community'};
+   if(anchor&&Math.hypot(a.x-anchor.x,a.y-anchor.y)<26&&time%180>125){
+    const angle=a.id*2.399963,reach=2.2+(a.id%9)*.58;
+    const x=anchor.x+Math.cos(angle)*reach,y=anchor.y+Math.sin(angle)*reach;
+    const point=pass(x,y,'land')?{x,y}:nearest(x,y,'land');
+    if(point)return{...point,reason:'community'};
+   }
   }
   if(a.cognition?.target&&kind!=='cow'&&kind!=='plant'){
    const point=a.cognition.target;
