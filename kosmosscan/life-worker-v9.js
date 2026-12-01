@@ -690,8 +690,10 @@ function culturalFission(preferred=null,leader=null){
   for(const a of moved)a.clan=parent.id;
   return false;
  }
- for(const a of moved){L14.migrate(a,parent.id,index,step,cities);
-  a.x=mod(a.x+between(-1.5,1.5),W);a.y=mod(a.y+between(-1.5,1.5),H);}
+ for(const a of moved){
+  // A change of cultural affiliation is not physical teleportation.
+  L14.migrate(a,parent.id,index,step,cities);
+ }
  group.members=migrated;parent.members-=migrated;clans.push(group);
  parent.resources.material=Math.max(0,parent.resources.material-group.resources.material);
  parent.resources.food=Math.max(0,parent.resources.food-group.resources.food);
