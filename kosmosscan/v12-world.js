@@ -1246,8 +1246,8 @@ function initWorker(supplied,restore){
  selectedCity=null;selectedAgent=null;followAgentId=0;cameraOverride=false;follow=true;paused=false;
  timeScale=Number(restore?.timeScale)||1;
  $('timeScaleSelect').value=String(timeScale);
- $('speedBtn').textContent=timeScale>=1000?'▶ ×1':'⚡ ×1000';
- $('turboMapBtn').classList.toggle('is-turbo',timeScale>=1000);
+ $('speedBtn').textContent=timeScale>=100000?'▶ ×1':'⚡ ×100000';
+ $('turboMapBtn').classList.toggle('is-turbo',timeScale>=100000);
  $('effectiveSpeed').textContent='MÄTER HASTIGHET';
  $('seedInput').value=seed;$('seedLabel').textContent='FRÖ '+seed;
  $('inspector').classList.add('hidden');
@@ -1259,8 +1259,8 @@ function initWorker(supplied,restore){
    const received=Number(msg.timeScale)||1;
    timeScale=received;
    $('timeScaleSelect').value=String(received);
-   $('speedBtn').textContent=received>=1000?'▶ ×1':'⚡ ×1000';
-   $('turboMapBtn').classList.toggle('is-turbo',received>=1000);
+   $('speedBtn').textContent=received>=100000?'▶ ×1':'⚡ ×100000';
+   $('turboMapBtn').classList.toggle('is-turbo',received>=100000);
   }
   else if(msg.type==='world'){
    geography=msg;generateTerrain();if(frame&&!centered)centerOnLife();
@@ -1318,7 +1318,7 @@ function initWorker(supplied,restore){
    timeScale=Number(msg.value)||1;
    $('timeScaleSelect').value=String(timeScale);
    $('speedBtn').textContent=timeScale>=1000?'▶ ×1':'⚡ ×1000';
- $('turboMapBtn').classList.toggle('is-turbo',timeScale>=1000);
+ $('turboMapBtn').classList.toggle('is-turbo',timeScale>=100000);
    $('effectiveSpeed').textContent='MÄTER HASTIGHET';
   }
   else if(msg.type==='paused'){$('runState').textContent='PAUSAD';}
@@ -1397,19 +1397,19 @@ $('closeInspector').onclick=()=>$('inspector').classList.add('hidden');
 $('pauseBtn').onclick=()=>{paused=!paused;send({type:paused?'pause':'resume'});$('pauseBtn').textContent=paused?'▶ FORTSÄTT':'Ⅱ PAUSA'};
 function chooseTimeScale(value){
  const valueNum=Number(value)||1;
- const options=[1,10,100,1000,5000,10000];
+ const options=[1,10,100,1000,5000,10000,100000];
  const next=options.includes(valueNum)?valueNum:1;
  timeScale=next;
  $('timeScaleSelect').value=String(next);
- $('speedBtn').textContent=next>=1000?'▶ ×1':'⚡ ×1000';
- $('turboMapBtn').classList.toggle('is-turbo',next>=1000);
+ $('speedBtn').textContent=next>=100000?'▶ ×1':'⚡ ×100000';
+ $('turboMapBtn').classList.toggle('is-turbo',next>=100000);
  $('effectiveSpeed').textContent='MÄTER HASTIGHET';
  send({type:'setTimeScale',value:next});
  announce(next===1?'Normal tidshastighet.':
   'Målhastighet ×'+next+' aktiverad. Faktisk acceleration beror på hur snabbt motorn hinner utföra riktiga simulationsteg.');
 }
 $('timeScaleSelect').onchange=e=>chooseTimeScale(e.target.value);
-$('speedBtn').onclick=()=>chooseTimeScale(timeScale>=1000?1:1000);
+$('speedBtn').onclick=()=>chooseTimeScale(timeScale>=100000?1:100000);
 $('turboMapBtn').onclick=()=>$('speedBtn').onclick();
 $('newBtn').onclick=()=>{initWorker($('seedInput').value||Math.floor(Math.random()*4294967295));announce('Ett nytt universum har startats.')};
 $('saveBtn').onclick=()=>send({type:'checkpoint'});
