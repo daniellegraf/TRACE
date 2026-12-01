@@ -45,6 +45,7 @@ function create(seed=1){
   }
   record(a,'birth',step,'Individual '+a.id+' was born in clan '+a.clan,
    {parentIds:p.parents,clan:a.clan,x:a.x,y:a.y,speciesId:a.speciesId},1);
+  if(parent&&mate&&parent.id!==mate.id)relate(parent,mate,step,'co-parent');
   for(const old of [parent,mate]){
    if(!old)continue;
    const o=ensure(old);
@@ -189,8 +190,8 @@ function create(seed=1){
   if(!a)return null;
   const p=ensure(a);
   const family={
-   parents:p.parents.filter(valid).map(id=>({id,exists:!!agents[id-1]})),
-   recentOffspring:p.offspring.filter(valid).map(id=>({id,exists:!!agents[id-1]})),
+   parents:p.parents.filter(valid).map(id=>({id,exists:!!agents[id-1],alive:agents[id-1]?.alive!==false})),
+   recentOffspring:p.offspring.filter(valid).map(id=>({id,exists:!!agents[id-1],alive:agents[id-1]?.alive!==false})),
    offspringCount:0};
   // This is the exact authoritative count; the recent offspring preview is
   // intentionally limited without losing true child-parent references.
@@ -209,7 +210,8 @@ function create(seed=1){
    goal:p.goal,reason:p.goalReason,
    timeline:p.events.slice().reverse(),
    family,relationships:p.relations.map(r=>({...r,exists:!!agents[r.id-1]})),
-   state:{position:{x:a.x,y:a.y},energy:a.energy,age:a.age,
+   state:{alive:a.alive!==false,diedTick:a.diedTick??null,deathCause:a.deathCause??null,lifeSpan:a.lifeSpan,
+    position:{x:a.x,y:a.y},energy:a.energy,age:a.age,
     fitness:a.fitness,learned:a.learning?.success||0},
    notableScore:interest(a)
   };
