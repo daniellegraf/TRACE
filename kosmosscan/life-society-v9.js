@@ -11,6 +11,10 @@ function create(random){
  const REQ=[[],[0],[0],[1,2],[2,3],[0,1],[1,3],[5,6],[2,3],[4,8],[8,9],[5,7,9],[10,11],[12,11],[11,13],[9,13,14]];
  const CONCEPTS=[
   {kind:'dwelling',label:'Bostad',needs:'shelter',tech:3,cost:2.8,labor:8,output:'homes'},
+  {kind:'midrise',label:'Flerbostadshus',needs:'shelter',tech:8,cost:11.2,labor:37,output:'homes'},
+  {kind:'highrise',label:'Höghus',needs:'shelter',tech:14,cost:33,labor:110,output:'homes'},
+  {kind:'shop',label:'Livsmedelsbutik',needs:'trade',tech:6,cost:6.4,labor:19,output:'markets'},
+  {kind:'mall',label:'Handelscentrum',needs:'trade',tech:14,cost:28,labor:87,output:'markets'},
   {kind:'farm',label:'Odlingsplats',needs:'food',tech:4,cost:3.4,labor:12,output:'farms'},
   {kind:'workshop',label:'Verkstad',needs:'material',tech:2,cost:4.7,labor:14,output:'workshops'},
   {kind:'academy',label:'Lärdomshus',needs:'knowledge',tech:5,cost:4.3,labor:17,output:'library'},
@@ -30,9 +34,9 @@ function create(random){
  const WORKS={harvest:'samlare',study:'forskare',work:'byggare',design:'arkitekt',
   explore:'utforskare',teach:'lärare',debate:'organisatör'};
  const ZONES={
-  dwelling:'residential',farm:'agricultural',commons:'agricultural',
+  dwelling:'residential',midrise:'residential',highrise:'residential',farm:'agricultural',commons:'agricultural',
   workshop:'industrial',factory:'industrial',power:'industrial',shipyard:'industrial',
-  exchange:'commercial',transport:'commercial',
+  exchange:'commercial',shop:'commercial',mall:'commercial',transport:'commercial',
   academy:'civic',archive:'civic',clinic:'civic',council:'civic',
   observatory:'research',communication:'research'};
  const ZONE_AXIS={residential:.4,agricultural:1.55,industrial:2.9,
@@ -169,7 +173,12 @@ function create(random){
  }
  function worldCanLog(w){return typeof w.addEvent==='function'}
  function deriveNeed(city,c){
-  const count=Math.max(1,city.registeredPopulation||Math.floor(c.members/Math.max(1,c.cities.length))),homes=city.homes||0,food=c.resources.food,mat=c.resources.material;
+  const count=Math.max(1,city.registeredPopulation||Math.floor(c.members/Math.max(1,c.cities.length)));
+  // Housing demand is real capacity, not one generic house worth six residents.
+  const beds=(city.assets||[]).reduce((sum,a)=>
+   sum+(['dwelling','midrise','highrise'].includes(a.kind)?
+    Math.max(3,Math.floor(a.capacity||1)*3):0),0);
+  const homes= Math.max(beds,(city.homes||0)*3),food=c.resources.food,mat=c.resources.material;
   return{
    shelter:clamp((count-homes*6)/95,.015,1.4),
    food:clamp((45-food)/40,.16,1.4),
@@ -221,6 +230,20 @@ function create(random){
    const unlocked=c.tech[concept.tech]>=.16 ||
     concept.kind==='commons'&&c.tech[1]>=.13;
    if(!unlocked)continue;
+   const residentDemand=Math.max(1,city.registeredPopulation||
+    Math.floor(c.members/Math.max(1,c.cities.length)));
+   const built=(kind)=>(city.assetCounts?.[kind]||0);
+   if(concept.kind==='midrise'&&
+     (residentDemand<45||built('dwelling')<2||c.tech[8]<.25))continue;
+   if(concept.kind==='highrise'&&
+     (residentDemand<160||built('midrise')<2||!built('factory')||
+      !built('power')||!built('transport')||
+      c.tech[14]<.42||c.tech[9]<.35))continue;
+   if(concept.kind==='shop'&&
+     (residentDemand<20||!built('exchange')||!built('farm')))continue;
+   if(concept.kind==='mall'&&
+     (residentDemand<115||built('shop')<2||
+      !built('transport')||!built('power')||c.tech[14]<.45))continue;
    // Saturating infrastructure must not monopolize future construction.
    // An absent capability gets a strong priority, while additional copies
    // yield diminishing simulated benefit. This is local to each settlement.
@@ -322,6 +345,17 @@ function create(random){
    // A documented construction establishes physical work opportunities.
    city.jobs=(city.jobs||0)+Math.max(1,Math.floor(asset.capacity||1));
    if(w.emergence)w.emergence.complete(asset,project,city,c,{...w,W:180,H:112},a);
+   if(project.kind==='midrise'||project.kind==='highrise'){
+    const population=Math.max(1,city.registeredPopulation||
+      Math.floor(c.members/Math.max(1,c.cities.length)));
+    const floors=project.kind==='highrise'?
+     clamp(Math.round(15+Math.log2(1+population/50)*3+c.tech[14]*10),15,52):
+     clamp(Math.round(3+Math.log2(1+population/35)*1.3),3,9);
+    asset.floors=floors;
+    asset.capacity=floors*(project.kind==='highrise'?4:2);
+    asset.architecture={...asset.architecture,floors,verticalTransport:project.kind==='highrise',
+     constructionAuthor:project.founder};
+   }
    w.life?.built(a,city,asset,project,w.step,w.agents);
    w.civics?.constructed(city,asset,project,a,w);
    if(!city.assetCounts)city.assetCounts={};
