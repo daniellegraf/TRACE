@@ -90,7 +90,7 @@ function followIndividual(id,x,y){
  followAgentId=agentId;follow=false;cameraOverride=true;
  if(Number.isFinite(x))target.x=x;
  if(Number.isFinite(y))target.y=y;
- target.zoom=Math.max(9,Math.min(14,target.zoom));
+ target.zoom=Math.max(13,Math.min(18,target.zoom));
  cameraChanged(true);
  send({type:'followOrganism',id:agentId});
  send({type:'inspectOrganism',id:agentId});
