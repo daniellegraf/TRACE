@@ -655,7 +655,7 @@ function liveSociety(city){
 }
 function societyWorld(){
  return{agents,clans,cities,step,seed,nutrition,water,terrain,
-  pos,foundCity,invent,addEvent,emergence:E11,life:L14,civics:C14,industry:E15,mobility:M15,culture:C15,
+  pos,foundCity,invent,addEvent,emergence:E11,life:L14,civics:C14,industry:E15,mobility:M15,culture:C15,sunlight,
   livingIds:D15.activeIds(),
   fission:(c,leader)=>culturalFission(c,leader),
   buildings:()=>{buildings++;architectureEvents++;}};
@@ -671,7 +671,7 @@ function societalAction(){
  S9.step(w,workforce);
  E11.dispatch({...w,W,H});
  E12.step(w);
- E15.step({...w,step,temperature});
+ E15.step({...w,step,temperature,sunlight});
  M15.step(w);
  // Experimental interstellar construction still requires independently
  // developed components, energy, navigation and a functioning shipyard.
