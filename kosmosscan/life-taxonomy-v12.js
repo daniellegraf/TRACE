@@ -11,7 +11,8 @@ function create(genetics){
  const copy=g=>({
   development:(g.development||[]).map(o=>({...o})),
   regulators:[...(g.regulators||[])],pigment:g.pigment,saturation:g.saturation,
-  bilateral:g.bilateral,metabolicTradeoff:g.metabolicTradeoff
+  bilateral:g.bilateral,metabolicTradeoff:g.metabolicTradeoff,
+  anatomy:{...(g.anatomy||{})}
  });
  function add(parent,a,step,speciesId){
   const id=nodes.length+1,depth=parent?parent.depth+1:0;
