@@ -86,6 +86,7 @@ function create(seed=1){
    nearest.stock.food-=.05;ceremony.offering={kind:'food',quantity:.05};
   }
   funerals++;
+  world.culture?.memorial(a,ceremony);
   world.life?.record(a,'memorial',world.step,
    'Living relatives gathered at built site #'+site.id+' to remember individual #'+a.id,
    {ceremonyId:ceremony.id,participants:ceremony.participants,cityId:nearest.id},4);
