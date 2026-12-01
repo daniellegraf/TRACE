@@ -32,6 +32,31 @@ function create(random){
   dominance:rand(.15,.95),clock:rand(.5,1.6)
  });
  const novelLoci=()=>traitNames.map(()=>rand(.1,.9));
+ // Heritable body architecture is distinct from color and arbitrary segment
+ // count: posture, limb-pair number, surface tissues, tail and head anatomy
+ // are genuine genome traits, recombined and mutated across generations.
+ const newAnatomy=()=>({
+  posture:rand(.06,.98),limbPairs:1+((R()*4)|0),
+  length:rand(.55,1.42),head:rand(.42,1.4),
+  tail:rand(0,1),fur:rand(0,1),feathers:rand(0,1),
+  scales:rand(0,1),digits:1+((R()*5)|0),
+  boneDensity:rand(.2,.94),face:rand(.12,.95)
+ });
+ function inheritedAnatomy(a,b,rate){
+  const first=a?.anatomy||{},second=b?.anatomy||first,result={};
+  for(const [trait,low,high] of [
+   ['posture',0,1],['length',.30,1.8],['head',.24,1.65],
+   ['tail',0,1],['fur',0,1],['feathers',0,1],
+   ['scales',0,1],['boneDensity',.08,1.1],['face',0,1]]){
+   const value=R()<.5?(first[trait]??.5):(second[trait]??first[trait]??.5);
+   result[trait]=C(value+(R()<rate*.88?rand(-.16,.16):0),low,high);
+  }
+  for(const [trait,max] of [['limbPairs',5],['digits',7]]){
+   const v=R()<.5?(first[trait]||2):(second[trait]||first[trait]||2);
+   result[trait]=C(v+(R()<rate*.33?(R()<.5?-1:1):0),1,max);
+  }
+  return result;
+ }
  function founder(hue){
   const count=7+((R()*8)|0),development=[freshGene('axis')];
   for(let i=1;i<count;i++)development.push(freshGene(pick(GENES.slice(1))));
@@ -40,6 +65,7 @@ function create(random){
    loci,chromosomes:development.map((_,i)=>Math.floor(i/4)),
    pigment:wrap(hue+rand(-12,12),360),saturation:rand(.44,.95),
    bilateral:R()<.58,radial:R()<.17,
+   anatomy:newAnatomy(),
    reproduction:R()<.47?'clonal':'facultative',mating:rand(.26,.86),
    latency:rand(11,38),plasticity:rand(.2,.83),brainGrowth:rand(.26,.82),
    sensoryBias:rand(-.8,.8),metabolicTradeoff:rand(.2,.82),
@@ -119,6 +145,7 @@ function create(random){
   if(R()<rate*.13)changes.push('developmental-symmetry');
   const childGenome={
    development:genes,regulators:regs,loci,chromosomes:genes.map((_,i)=>Math.floor(i/4)),
+   anatomy:inheritedAnatomy(x,other,rate),
    pigment:wrap((R()<.5?x.pigment:other.pigment)+(R()<rate*1.7?rand(-30,30):0),360),
    saturation:chooseTrait('saturation',.16,.2,1),
    bilateral:R()<rate*.13?!x.bilateral:x.bilateral,
@@ -220,10 +247,33 @@ function create(random){
    moistureOpt:C(g.moistureOpt??.5,.02,.98),
    cost:0
   };
+  const anatomy=g.anatomy||{};
+  phenotypeTraits.posture=C(anatomy.posture??.5,0,1);
+  phenotypeTraits.limbPairs=C(anatomy.limbPairs||2,1,5);
+  phenotypeTraits.headRatio=C(anatomy.head??.7,.24,1.65);
+  phenotypeTraits.bodyLength=C(anatomy.length??.85,.30,1.8);
+  phenotypeTraits.tail=C(anatomy.tail??.4,0,1);
+  phenotypeTraits.fur=C(anatomy.fur??.25,0,1);
+  phenotypeTraits.feathers=C(anatomy.feathers??.2,0,1);
+  phenotypeTraits.scales=C(anatomy.scales??.2,0,1);
+  phenotypeTraits.digits=C(anatomy.digits||3,1,7);
+  phenotypeTraits.boneDensity=C(anatomy.boneDensity??.5,.08,1.1);
+  phenotypeTraits.face=C(anatomy.face??.5,0,1);
+  // Morphology is functional: skeleton and covering change motor/handling
+  // capacity and metabolic costs. A rendered body plan reflects the state.
+  phenotypeTraits.motor*=.83+phenotypeTraits.limbPairs*.065+
+   phenotypeTraits.boneDensity*.09;
+  phenotypeTraits.manipulation*=.76+phenotypeTraits.posture*.30+
+   phenotypeTraits.digits*.036;
+  phenotypeTraits.sensing*=.92+phenotypeTraits.headRatio*.14;
+  phenotypeTraits.armor+=phenotypeTraits.scales*.17;
+  phenotypeTraits.gliding+=phenotypeTraits.feathers*.14;
   phenotypeTraits.cost=C(cost+nodes.length*.008+
    phenotypeTraits.sensing*.031+phenotypeTraits.manipulation*.034+
    phenotypeTraits.armor*.044+phenotypeTraits.motor*.055+
-   phenotypeTraits.predation*.053+phenotypeTraits.photosynthesis*.020,.08,9);
+   phenotypeTraits.predation*.053+phenotypeTraits.photosynthesis*.020+
+   phenotypeTraits.limbPairs*.013+phenotypeTraits.fur*.025+
+   phenotypeTraits.feathers*.026+phenotypeTraits.boneDensity*.028,.08,9);
   let trophic='grazer';
   if(phenotypeTraits.photosynthesis>.29&&phenotypeTraits.predation<.25)trophic='producer';
   else if(phenotypeTraits.predation>.29&&phenotypeTraits.photosynthesis<.40)trophic='predator';
@@ -255,6 +305,12 @@ function create(random){
   for(let i=0;i<Math.min(la.length,lb.length);i++)total+=Math.abs(la[i]-lb[i])*.21;
   total+=Math.abs((a?.temperatureOpt??.5)-(b?.temperatureOpt??.5))*.8;
   total+=Math.abs((a?.moistureOpt??.5)-(b?.moistureOpt??.5))*.8;
+  const aa=a?.anatomy||{},ba=b?.anatomy||{};
+  total+=Math.abs((aa.posture??.5)-(ba.posture??.5))*.72+
+   Math.abs((aa.limbPairs??2)-(ba.limbPairs??2))*.31+
+   Math.abs((aa.bodyLength??aa.length??.85)-(ba.bodyLength??ba.length??.85))*.35+
+   Math.abs((aa.tail??.4)-(ba.tail??.4))*.22+
+   Math.abs((aa.fur??.25)-(ba.fur??.25))*.18;
   return total/Math.max(2,m);
  }
  function evaluateForage(adapt,seedValue){
