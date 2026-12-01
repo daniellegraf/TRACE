@@ -17,7 +17,7 @@ function create(random){
  const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
  const companies=[],jobs=[],events=[];
  let nextCompany=0,nextJob=0,rawHarvested=0,lumberProduced=0,
-     fabricated=0,harvestJobsCompleted=0,workTasks=0,woodLost=0;
+     fabricated=0,harvestJobsCompleted=0,workTasks=0,woodLost=0,energyProduced=0;
  let forest=null,forestBaseline=0,stepLast=-1;
  const companyByKey=new Map(),assetsScanned=new Map();
  const boundedEvent=(event)=>{
@@ -35,7 +35,7 @@ function create(random){
   }
   companies.length=0;jobs.length=0;events.length=0;
   companyByKey.clear();assetsScanned.clear();nextCompany=nextJob=0;
-  rawHarvested=lumberProduced=fabricated=harvestJobsCompleted=workTasks=woodLost=0;
+  rawHarvested=lumberProduced=fabricated=harvestJobsCompleted=workTasks=woodLost=energyProduced=0;
   stepLast=-1;
  }
  const companyKind=kind=>kind==='farm'?'agriculture':
@@ -216,6 +216,22 @@ function create(random){
   stepLast=world.step;
   register(world);
   if(world.step%12===0)regenerate(world);
+  if(world.step%5===0&&world.cities.length){
+   // A constructed power facility, actual operator and solar resource are
+   // required: motor vehicles cannot burn a made-up energy counter.
+   const cursor=Math.floor(world.step/5)%world.cities.length;
+   for(let i=0;i<Math.min(14,world.cities.length);i++){
+    const city=world.cities[(cursor+i)%world.cities.length];
+    const power=(city.assets||[]).filter(a=>a.kind==='power').length;
+    if(!power)continue;
+    const operator=chooseActor(world,city);if(!operator)continue;
+    const cell=world.pos?.(city.x,city.y)??pos(city.x,city.y);
+    const sunlight=clamp(world.sunlight?.[cell]??.5,0,1);
+    const generated=Math.min(5,power)*sunlight*.18;
+    city.stock.energy=Math.min(35,(city.stock.energy||0)+generated);
+    energyProduced+=generated;workTasks++;
+   }
+  }
   // Bounded partial-city rotation, proportional to the number of registered
   // operating sites instead of iterating all cities on every social pulse.
   const start=companies.length?world.step%companies.length:0;
@@ -279,6 +295,7 @@ function create(random){
    harvested:+rawHarvested.toFixed(3),
    lumberProduced:+lumberProduced.toFixed(3),
    fabricated:+fabricated.toFixed(3),
+   energyProduced:+energyProduced.toFixed(3),
    forestRemaining:+forestRemaining.toFixed(2),
    initialForest:+forestBaseline.toFixed(2),
    transportedWood:+(rawHarvested-woodHeld-woodLost).toFixed(3),
@@ -293,7 +310,7 @@ function create(random){
  function snapshot(){
   return{version:1,forest,forestBaseline,companies,jobs,events,
    nextCompany,nextJob,rawHarvested,lumberProduced,fabricated,
-   harvestJobsCompleted,workTasks,woodLost,stepLast};
+   harvestJobsCompleted,workTasks,woodLost,energyProduced,stepLast};
  }
  function restore(s,world){
   if(!s){setup(world);return;}
@@ -305,7 +322,8 @@ function create(random){
   nextCompany=s.nextCompany||0;nextJob=s.nextJob||0;
   rawHarvested=s.rawHarvested||0;lumberProduced=s.lumberProduced||0;
   fabricated=s.fabricated||0;harvestJobsCompleted=s.harvestJobsCompleted||0;
-  workTasks=s.workTasks||0;woodLost=s.woodLost||0;stepLast=-1;
+  workTasks=s.workTasks||0;woodLost=s.woodLost||0;
+  energyProduced=s.energyProduced||0;stepLast=-1;
   companyByKey.clear();assetsScanned.clear();
   for(const c of companies)companyByKey.set(c.cityId+':'+c.assetId,c.id);
   // Rechecking existing assets once after a restore detects gaps in older
