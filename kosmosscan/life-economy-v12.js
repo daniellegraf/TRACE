@@ -126,9 +126,13 @@ function create(random){
    if(!actor)continue;
    const amount=Math.min(2.4,available,Math.max(.5,3.8-(dest.stock?.[kind]||0)));
    if(amount<.65)continue;
-   city.stock[kind]-=amount; // Inventory reserved at dispatch.
+   const transport=w.mobility?.assign(w,city,dest,actor,amount)||
+    {vehicleId:null,mode:'walk',route:[[city.x,city.y],[dest.x,dest.y]]};
+   city.stock[kind]-=amount; // Physical inventory now belongs to the actual carrier.
    const order={id:++nextOrder,from:city.id,to:dest.id,kind,amount,
-    actor:actor.id,x:actor.x,y:actor.y,status:'transit',created:w.step};
+    actor:actor.id,x:actor.x,y:actor.y,status:'transit',created:w.step,
+    vehicleId:transport.vehicleId,mode:transport.mode,
+    route:transport.route,waypoint:1};
    actor.tradeJobId=order.id;orders.push(order);e.shipped++; 
    if(orders.length>400)orders=orders.filter(o=>o.status==='transit')
     .concat(orders.filter(o=>o.status!=='transit').slice(-80));
@@ -141,7 +145,16 @@ function create(random){
   const dest=cityOf(w,order.to);
   if(!dest){order.status='failed';a.tradeJobId=null;return;}
   order.x=a.x;order.y=a.y;
-  const delta=Math.atan2(dest.y-a.y,dest.x-a.x);
+  const route=order.route||[];
+  let target=dest;
+  if(route.length>1){
+   let i=clamp(order.waypoint||1,1,route.length-1);
+   while(i<route.length-1&&
+     Math.hypot(a.x-route[i][0],a.y-route[i][1])<2.2)i++;
+   order.waypoint=i;
+   target={x:route[i][0],y:route[i][1]};
+  }
+  const delta=Math.atan2(target.y-a.y,target.x-a.x);
   const dir=Math.atan2(Math.sin(delta-a.angle),Math.cos(delta-a.angle));
   a.angle+=dir*.52;
   if(hypot(a,dest)<1.9){
@@ -155,6 +168,7 @@ function create(random){
    const credit=order.amount*price;
    se.ledger+=credit;dest.economy.ledger-=credit;
    order.status='delivered';order.finished=w.step;order.price=price;
+   w.mobility?.finish(a,order,w,true);
    trades.push({id:++nextTrade,order:order.id,actor:a.id,from:order.from,
     to:order.to,kind:order.kind,quantity:order.amount,price,step:w.step});
    if(trades.length>300)trades.shift();
@@ -171,6 +185,7 @@ function create(random){
   const order=orders.find(o=>o.id===a.tradeJobId&&o.status==='transit');
   if(!order)return;
   order.status='lost';order.finished=w.step;
+  w.mobility?.finish(a,order,w,false);
   // Cargo remains removed from source stock and is *not* fabricated at
   // destination when its real carrier dies. This is a true physical loss.
   chronicle(w.step,'cargo_loss','Transportör #'+a.id+
@@ -190,7 +205,8 @@ function create(random){
    activeTrades:orders.filter(o=>o.status==='transit').length,
    carriers:orders.filter(o=>o.status==='transit').slice(-60).map(o=>({
     id:o.id,x:w.agents[o.actor-1]?.x??o.x,y:w.agents[o.actor-1]?.y??o.y,
-    actor:o.actor,from:o.from,to:o.to,kind:o.kind,amount:o.amount
+    actor:o.actor,from:o.from,to:o.to,kind:o.kind,amount:o.amount,
+    vehicleId:o.vehicleId||null,mode:o.mode||'walk'
    })),
    transactions:trades.slice(-12),rules:rules.slice(-10),
    events:memo.slice(-12)};
