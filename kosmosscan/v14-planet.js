@@ -8,7 +8,9 @@
 'use strict';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const colors={
- dwelling:['#d3c09d','#796c55'],farm:['#819a5b','#4a6747'],
+ dwelling:['#d3c09d','#796c55'],midrise:['#9ab4b4','#4a666c'],
+ highrise:['#a4c5c7','#41636d'],shop:['#dabb86','#84624c'],
+ mall:['#dccaa1','#82735a'],farm:['#819a5b','#4a6747'],
  commons:['#91a982','#567451'],workshop:['#d7ad79','#685d54'],
  factory:['#d0ac83','#585d57'],power:['#d8b27f','#695d48'],
  academy:['#a4ced2','#547b7d'],archive:['#a5c5b6','#58776c'],
@@ -16,7 +18,8 @@ const colors={
  transport:['#c9b797','#807657'],shipyard:['#89b2c1','#4f7580'],
  exchange:['#e4c28a','#846e50'],clinic:['#b8d2b4','#638063'],
  council:['#cbc3a1','#806e57']};
-const shapes={dwelling:4,farm:1,commons:1,workshop:5,factory:5,
+const shapes={dwelling:4,midrise:4,highrise:4,shop:3,mall:3,
+ farm:1,commons:1,workshop:5,factory:5,
  power:7,academy:2,archive:2,observatory:7,communication:7,
  transport:6,shipyard:6,exchange:3,clinic:2,council:3};
 const cache=new Map(),W=208,H=168,LIMIT=140;
@@ -53,7 +56,8 @@ function build(city){
  // The lot fill is ground-use generalization, not a fictional building.
  for(const {a,x,y} of foot){
   const kind=a.kind||'dwelling',r=colors[kind]||colors.dwelling;
-  const sx=kind==='farm'||kind==='commons'?12:kind==='factory'?10:8;
+  const sx=kind==='farm'||kind==='commons'?12:kind==='mall'?17:
+   kind==='highrise'?11:kind==='factory'?10:8;
   const sy=kind==='farm'?9:kind==='factory'?8:6;
   ctx.fillStyle=kind==='farm'?'#557e4e89':'#3e5a5288';
   ctx.fillRect(x-sx*.74,y-sy*.7,sx*1.6,sy*1.7);
@@ -73,9 +77,13 @@ function build(city){
  for(const {a,x,y} of foot){
   const kind=a.kind||'dwelling',pair=colors[kind]||colors.dwelling;
   const assetCount=Math.max(1,count),res=clamp(3.1+Math.log2(assetCount+1)*.52,3.8,9.5);
-  const height=res*((kind==='communication'||kind==='observatory')?2.8:
+  const floors=clamp(a.floors||a.architecture?.floors||1,1,55);
+  const height=res*(kind==='highrise'?Math.min(11,2+floors*.17):
+   kind==='midrise'?Math.min(4.5,1.4+floors*.35):
+   (kind==='communication'||kind==='observatory')?2.8:
     kind==='factory'||kind==='power'?1.9:kind==='academy'?1.7:1.0);
-  const w=(kind==='farm'||kind==='commons')?res*2.7:kind==='factory'?res*1.7:res*1.14;
+  const w=(kind==='farm'||kind==='commons')?res*2.7:kind==='mall'?res*2.75:
+   kind==='factory'?res*1.7:kind==='highrise'?res*1.5:res*1.14;
   const d=kind==='farm'||kind==='commons'?res*1.7:res*.83;
   if(kind==='farm'||kind==='commons'){
    patch(ctx,x-w/2,y-d/2,w,d,pair[0],pair[1]);
@@ -106,6 +114,28 @@ function build(city){
   }else{
    poly(ctx,[[x-w/2,y-height],[x,y-d*.55-height],[x+w/2,y-height],
     [x,y+d*.48-height]],pair[0],'#efe0b3');
+  }
+  if(kind==='highrise'||kind==='midrise'){
+   // The visible storeys depend on built floors, not random skyline tokens.
+   const rows=Math.min(34,Math.round(floors));
+   for(let floor=1;floor<rows;floor++){
+    const yy=y-height*floor/rows;
+    ctx.strokeStyle='#405c65';ctx.lineWidth=.6;
+    ctx.beginPath();ctx.moveTo(x-w*.48,yy);ctx.lineTo(x+w*.39,yy+d*.12);ctx.stroke();
+    ctx.fillStyle=floor%4===0?'#ead9aa':'#9bc7c5';
+    for(let j=0;j<3;j++)
+     ctx.fillRect(x-w*.38+j*w*.20,yy-2.0,Math.max(1,w*.09),1.2);
+   }
+   if(kind==='highrise'){
+    patch(ctx,x-w*.14,y-height-res*.48,w*.32,res*.17,'#719396','#dae4d5');
+   }
+  }
+  if(kind==='shop'||kind==='mall'){
+   const n=kind==='mall'?5:2;
+   for(let j=0;j<n;j++){
+    const sx=x-w*.37+j*w*.70/n;
+    patch(ctx,sx,y-height*.28,w*.48/n,res*.23,j%2?'#d7b385':'#9b7958','#ead3b0');
+   }
   }
   if(variations===5){
    patch(ctx,x+w*.20,y-height*1.55,res*.13,height*.55,'#8b9b8a','#dfc79c');
