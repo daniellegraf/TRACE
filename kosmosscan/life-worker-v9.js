@@ -4,11 +4,11 @@
    generated from causal combinations. NOT a model of real biological history.
 */
 'use strict';
-importScripts('./life-genetics-v7.js','./life-technology-v7.js','./life-society-v9.js','./life-taxonomy-v12.js','./life-emergence-v11.js','./life-economy-v12.js','./life-economy-v15.js','./life-demography-v15.js','./life-mobility-v15.js','./life-culture-v15.js','./life-households-v15.js','./life-v14.js','./civics-v14.js');
+importScripts('./life-genetics-v7.js','./life-technology-v7.js','./life-society-v9.js','./life-taxonomy-v12.js','./life-emergence-v11.js','./life-economy-v12.js','./life-economy-v15.js','./life-demography-v15.js','./life-mobility-v15.js','./life-culture-v15.js','./life-households-v15.js','./life-navigation-v16.js','./life-v14.js','./civics-v14.js');
 const G7=V7Genetics.create(rand),T7=V7Technology.create(rand),S9=V9Society.create(rand),E11=V11Emergence.create(rand,G7,V12Taxonomy),E12=V12Economy.create(rand),E15=V15Economy.create(rand);
 const V7_VERSION='15.0.0';
 let L14=V14Lives.create(1),C14=V14Civics.create(),D15=V15Demography.create(1),M15=V15Mobility.create(rand),C15=V15Culture.create(rand),H15=V15Households.create();
-let v11Context=null;
+let v11Context=null,NV16=null;
 let rateFactor=1,biologyFactor=1,mutationEnabled=true,learningEnabled=true,cultureEnabled=true;
 let biologicalCycles=0,sexualBirths=0,clonalBirths=0,lineageBranches=0,bodyComplexity=1;
 let trophicInteractions=0,predationInteractions=0,mutualisticInteractions=0,viabilitySelections=0;
@@ -86,8 +86,9 @@ function speech(clan,purpose,meaning,words,context={}){
  clan.lastMessage=step;
  return m;
 }
-function organism(parent=null,clan=null,mate=null){
+function organism(parent=null,clan=null,mate=null,seedRole=null){
  const c=parent?clans[parent.clan]:clan||pick(clans);
+ const lifeKind=parent?.lifeKind||seedRole||null;
  const g=parent?{...parent.g,brain:inheritBrain(parent.g.brain)}:
  {hue:mod(c.hue+between(-40,40),360),form:0,
  size:between(.4,1.2),limbs:rand(),cells:1,energyNeed:between(.002,.007),
@@ -101,8 +102,31 @@ function organism(parent=null,clan=null,mate=null){
    }
  }
  g.bio=parent?mutationEnabled?G7.child(parent.g.bio,mate?.g.bio):parent.g.bio:G7.founder(g.hue);
+ if(!parent&&lifeKind){
+  // Explicit heritable seeded Earth-analogue ecology, not fabricated evolution.
+  const genes={human:['motor','joint','grip','eye','nerve','muscle'],
+   cow:['joint','muscle','digest','eye','storage','vascular'],
+   fish:['fin','gill','fin','muscle','eye','float'],
+   bird:['feather','sail','muscle','eye','nerve','joint'],
+   plant:['root','photosynth','stomata','branch','vascular','filter']}[lifeKind]||[];
+  for(let i=0;i<genes.length;i++){
+   const gene=g.bio.development[(i+1)%g.bio.development.length];
+   gene.kind=genes[i];gene.on=.96;gene.promoter=1.13;gene.repeat=2;
+  }
+  g.bio.bilateral=lifeKind!=='plant';g.bio.radial=lifeKind==='plant';
+  const anatomy={human:{posture:.95,limbPairs:2,tail:0,digits:5,face:.91,head:.91},
+   cow:{posture:.22,limbPairs:2,tail:.53,fur:.70,length:1.28},
+   fish:{posture:.1,limbPairs:1,tail:.93,scales:.95,length:1.20},
+   bird:{posture:.71,limbPairs:2,feathers:.98,tail:.72},
+   plant:{posture:.1,limbPairs:1,tail:0}}[lifeKind]||{};
+  g.bio.anatomy={...g.bio.anatomy,...anatomy};
+ }
  const maturity=parent?.35:0.24;
  const dev=G7.phenotype(g.bio,maturity);
+ if(lifeKind==='fish')dev.locomotion='swimmer';
+ if(lifeKind==='bird')dev.locomotion='glider';
+ if(lifeKind==='plant')dev.locomotion='sessile';
+ if(lifeKind==='human'||lifeKind==='cow')dev.locomotion='walker';
  g.hue=g.bio.pigment;g.cells=Math.min(256,dev.segments);g.form=dev.segments%6;
  g.limbs=dev.appendages;g.size=.45+dev.segments*.026;
  maxCells=Math.max(maxCells,g.cells);
@@ -117,7 +141,7 @@ function organism(parent=null,clan=null,mate=null){
   lineage=nextID;lineageBranches++;
   if(ancestry.length<10000)ancestry.push({id:nextID,parent:parent.id,step,gen:parent.gen+1,kind:'branch'});
  }
- const a={id:++id,clan:c.id,x,y,angle:between(0,TAU),g,maturity,body:dev.functions,
+ const a={id:++id,clan:c.id,x,y,angle:between(0,TAU),g,maturity,body:dev.functions,lifeKind,homeX:x,homeY:y,activity:'habitat',
   trophic:dev.trophic,locomotion:dev.locomotion,
   bodyScore:dev.score,lineage,parents:parent?[parent.id,mate?.id||null]:[],root,
   gen:parent?parent.gen+1:0,age:0,energy:parent?.8:between(.6,1.2),xp:0,fitness:0,
@@ -125,6 +149,7 @@ function organism(parent=null,clan=null,mate=null){
   learning:{prediction:0,previous:0,success:0,actions:0,benchmark:0},
   known:parent?parent.known:0,role:(rand()*5)|0,
   attachments:0,production:0,language:0,intent:0,spoken:0};
+ if(NV16){NV16.relocate(a);a.homeX=a.x;a.homeY=a.y;}
  agents.push(a);D15.register(a,step);c.members++;maxGen=Math.max(maxGen,a.gen);
  E11.register(a,parent,step);
  L14.birth(a,parent,mate,step,cities);
@@ -164,12 +189,14 @@ function setup(newSeed){
    water[i]=clamp(.5+field*.7+.2*Math.cos(x*.11),0,1);
    sunlight[i]=clamp(.5+.5*Math.cos(y/H*Math.PI*2),.08,1);
  }
- v11Context={W,H,pos,nutrition,clans,cities,agents,step:0,
+ NV16=V16Movement.create({W,H,terrain,nutrition,cities,roads:()=>E11.roadLinks()});
+ v11Context={W,H,pos,nutrition,terrain,water,clans,cities,agents,navigation:NV16,step:0,
   life:L14,civics:C14,livingIds:D15.activeIds(),cityNear:a=>E11.cityNear(a,v11Context)};
  E15.setup({terrain,water,temperature});
  for(let i=0;i<11;i++)clans.push(createClan(i));
- for(let i=0;i<125;i++)organism(null,clans[i%11]);
- addEvent('start','125 unika organismer skapades i elva geografiska grupper.');
+ const ecotypes=['human','cow','fish','bird','plant'];
+ for(let i=0;i<125;i++)organism(null,clans[i%11],null,ecotypes[i%ecotypes.length]);
+ addEvent('start','125 ärftliga grundare: människor, betande landdjur, fiskar, fåglar och växter i riktiga livsmiljöer.');
 }
 function eligibleParent(){
  let choice=null,score=-Infinity;
@@ -202,7 +229,7 @@ function pickMate(parent){
   let idx=occupancy[pos(cx,cy)],local=0;
   while(idx>=0&&local++<4){
    const mate=agents[idx];idx=nextAgent[idx];
-   if(!mate||mate.alive===false||mate===parent||
+   if(!mate||mate.alive===false||mate===parent||(parent.lifeKind&&mate.lifeKind!==parent.lifeKind)||
      mate.age<mate.g.bio.latency||mate.age>=mate.lifeSpan*.89||
      mate.energy<.33||step<(mate.nextBirthStep||0))continue;
    if(mate.g.bio.reproduction==='clonal')continue;
@@ -305,6 +332,7 @@ function cycleStart(){
 function individualTick(a){
  const j=pos(a.x,a.y),food=nutrition[j],n=near(a);
  const thought=shapeThought(a,n,food);
+ a.navTarget=null;a.navRoute=null;a.navTravelMode=null;
  if(v11Context){v11Context.step=step;E11.agentTick(a,v11Context);E12.agentTick(a,v11Context);E15.agentTick(a,v11Context);}
  const envTemp=temperature[j],envWater=water[j];
  const tempOpt=a.body.tempOpt??(.3+(a.g.bio.regulators[0]||.5)*.45);
@@ -331,10 +359,10 @@ function individualTick(a){
    (a.body.anchoring||0)*.12+(a.body.gliding||0)*(.18-sunlight[j]*.08),.42,1.7);
  const mv=(.26+a.g.speed*.58)*clamp(a.body.motor,.25,1.8)*terrainMotion*
   E11.roadEffect(a)*M15.speedFactor(a)/(1+a.body.armor*.11);
- a.x=mod(a.x+Math.cos(a.angle)*mv,W);a.y=mod(a.y+Math.sin(a.angle)*mv,H);
+ const actualMotion=NV16?NV16.move(a,{step,clans,cities},mv,n):0;
  const k=pos(a.x,a.y),take=Math.min(nutrition[k],(.0045+a.body.forage*.002)*niche);
  nutrition[k]-=take;
- const cost=a.g.energyNeed+a.body.cost*.0003+a.g.brain.length*.000025+mv*.00004;
+ const cost=a.g.energyNeed+a.body.cost*.0003+a.g.brain.length*.000025+actualMotion*.00004;
  // Light collection is an ecological niche with an energetic cost tradeoff.
  // Bodies with filtering structures can harvest a small amount of local sunlight.
  const filtered=Math.max(0,(a.body.forage||0)-.2);
@@ -682,7 +710,7 @@ function liveSociety(city){
  return data;
 }
 function societyWorld(){
- return{agents,clans,cities,step,seed,nutrition,water,terrain,
+ return{agents,clans,cities,step,seed,nutrition,water,terrain,W,H,navigation:NV16,
   pos,foundCity,invent,addEvent,emergence:E11,life:L14,civics:C14,industry:E15,mobility:M15,culture:C15,households:H15,sunlight,
   livingIds:D15.activeIds(),
   fission:(c,leader)=>culturalFission(c,leader),
@@ -767,7 +795,7 @@ function render(){
   ?(D15.count()<900?90:Math.max(20,Math.round(70*(1-(D15.count()-900)/12500))))
   :camera.zoom<2.5?85:camera.zoom<5?120:camera.zoom<9?155:190;
  let inView=0;
- const trophicCensus={producer:0,grazer:0,predator:0,omnivore:0,symbiont:0,unclassified:0};
+ const trophicCensus={producer:0,grazer:0,predator:0,omnivore:0,symbiont:0,unclassified:0},habitatCensus={human:0,cow:0,fish:0,bird:0,plant:0,animal:0};
  const heap=[];
  const rank=id=>{let h=id>>>0;h=Math.imul(h^(h>>>16),0x7feb352d);
    h=Math.imul(h^(h>>>15),0x846ca68b);return(h^(h>>>16))>>>0;};
@@ -795,8 +823,9 @@ function render(){
   density[gx+gy*densityX]++;
   const role=a.trophic||'unclassified';
   trophicCensus[role]=(trophicCensus[role]||0)+1;
+  const habitat=NV16?.habitat(a)||'animal';habitatCensus[habitat]=(habitatCensus[habitat]||0)+1;
   if(a.x<left||a.x>right||a.y<top||a.y>bottom)continue;
-  inView++;keep(a,rank(a.id));
+  inView++;keep(a,rank(a.id)*(a.lifeKind==='human'?.035:1));
  }
  const visible=heap.map(o=>o.a).sort((a,b)=>a.id-b.id);
  const focusAgent=followedOrganism&&agents[followedOrganism-1]?.alive!==false?agents[followedOrganism-1]:null;
@@ -807,7 +836,7 @@ function render(){
    name:personality.name,goal:personality.goal,temperament:personality.temperament,
    color:morph.color,segments:morph.segments,eyes:morph.eyes,
    limbs:morph.appendages,energy:a.energy,geneticParts:morph.geneticComplexity,
-   maturity:a.maturity,trophic:a.trophic,locomotion:a.locomotion,
+   maturity:a.maturity,trophic:a.trophic,locomotion:a.locomotion,lifeKind:a.lifeKind,activity:a.activity,travelMode:a.navTravelMode,
    morphology:{...morph.functions,symmetry:morph.symmetry},
    speciesId:a.speciesId,litterSize:a.litterSize||1,
    nodes:morph.nodes.slice(0,camera.zoom<2?26:camera.zoom<6?58:115)};
@@ -886,7 +915,7 @@ function render(){
  birthMarks=birthMarks.filter(b=>clock-b.at<4200);
  postMessage({type:'frame',metrics:{...metrics(),inView,displayed:creatures.length,
    births:sexualBirths+clonalBirths,
-   ecology:{census:trophicCensus,interactions:trophicInteractions,
+   ecology:{census:trophicCensus,habitats:habitatCensus,interactions:trophicInteractions,
     predation:predationInteractions,symbiosis:mutualisticInteractions,
     viabilitySelections}},camera:{...camera},
   focus:focusAgent?{id:focusAgent.id,x:focusAgent.x,y:focusAgent.y,
@@ -983,7 +1012,9 @@ function restoreSnapshot(s){
  C14=V14Civics.create();C14.restore(s.civicState,cities);
  D15=V15Demography.create(seed);D15.restore(s.demographyState,
   {seed,step,agents,clans,cities},{legacy:!s.demographyState});
- v11Context={W,H,pos,nutrition,clans,cities,agents,step,
+ NV16=V16Movement.create({W,H,terrain,nutrition,cities,roads:()=>E11.roadLinks()});
+ for(const a of agents){if(!Number.isFinite(a.homeX))a.homeX=a.x;if(!Number.isFinite(a.homeY))a.homeY=a.y;}
+ v11Context={W,H,pos,nutrition,terrain,water,clans,cities,agents,navigation:NV16,step,
   life:L14,civics:C14,cityNear:a=>E11.cityNear(a,v11Context)};
 }
 function integrity(){
@@ -1138,6 +1169,11 @@ onmessage=event=>{
   postMessage({type:'speciesDetail',data:E11.inspectSpecies(m.id,{agents})});
  }else if(m.type==='inspectTaxon'){
   postMessage({type:'taxonDetail',data:E11.inspectTaxon(m.id)});
+ }else if(m.type==='findHuman'){
+  const humans=[];
+  for(const aid of D15.activeIds()){const candidate=agents[aid-1];if(candidate?.lifeKind==='human')humans.push(candidate);}
+  const a=humans.length?humans[Math.floor(rand()*humans.length)]:null;
+  postMessage({type:'foundHuman',id:a?.id||null,x:a?.x??null,y:a?.y??null,count:humans.length});
  }else if(m.type==='randomLife'){
   const alive=D15.activeIds().map(id=>agents[id-1]);
   const a=L14.randomLife(alive,m.mode==='interesting');
