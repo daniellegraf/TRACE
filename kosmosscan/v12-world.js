@@ -874,7 +874,7 @@ function showOrganism(agent){
    ...(life.family?.recentOffspring||[]).map(r=>({...r,relationship:'avkomma'}))];
   for(const relative of relatives.filter(x=>x.exists).slice(0,24)){
    const b=document.createElement('button');
-   b.textContent=relative.relationship.toUpperCase()+' #'+relative.id;
+   b.textContent=relative.relationship.toUpperCase()+' #'+relative.id+(relative.alive?'':' †');
    b.onclick=()=>send({type:'inspectOrganism',id:relative.id});
    group.append(b);
   }
@@ -1055,6 +1055,26 @@ function updatePanel(){
  const civicList=$('civicList');civicList.replaceChildren();
  const partnerships=$('partnershipList');partnerships.replaceChildren();
  const caseList=$('civicCasesList');caseList.replaceChildren();
+ const cultures=$('cultureList');cultures.replaceChildren();
+ if(activePane==='civilizations'){
+  for(const group of (frame.culture?.cultures||[]).slice().reverse()){
+   const article=document.createElement('article');article.className='object-card';
+   const label=document.createElement('div');label.className='kicker';
+   label.textContent='FAKTISK KULTUR #'+group.id+' · '+group.category;
+   const h=document.createElement('h3');h.textContent=group.name;
+   const p=document.createElement('p');
+   p.textContent='Grundare #'+group.founder+' · stad #'+group.cityId+
+    ' · byggnad #'+group.siteId+' · '+(group.memberCount||0)+
+    ' verkliga medlemmar · '+(group.knowledgeTransferred||0)+
+    ' undervisningar · '+(group.memorials||0)+' minnesceremonier';
+   const founder=document.createElement('button');
+   founder.textContent='UNDERSÖK GRUNDAREN ↗';
+   founder.onclick=()=>send({type:'inspectOrganism',id:group.founder});
+   article.append(label,h,p,founder);cultures.append(article);
+  }
+  if(!cultures.children.length)
+   cultures.textContent='Ännu inga grundade traditioner. Namngivna individer behöver mötas, undervisa och diskutera vid faktiskt byggda samlingsplatser.';
+ }
  if(activePane==='civilizations'){
   const byCity=new Map((frame.sites||[]).map(s=>[s.id,s]));
   for(const org of (civic.institutions||[]).slice().reverse()){
