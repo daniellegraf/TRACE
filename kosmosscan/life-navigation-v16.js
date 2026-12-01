@@ -76,6 +76,22 @@ function create(options){
   let sx=Math.floor(from.x),sy=Math.floor(from.y),gx=Math.floor(to.x),gy=Math.floor(to.y);
   if(!pass(sx,sy,mode)||!pass(gx,gy,mode))return null;
   if(mode==='air')return [[from.x,from.y],[to.x,to.y]];
+  // A direct route that stays entirely within one traversable biome needs
+  // no expensive graph search. Use A* for real road choices and obstacles.
+  const realRoadNetwork=preferRoads&&(
+   (getRoads()||[]).length||cities.some(c=>(c.localRoads||[]).length));
+  if(!realRoadNetwork){
+   const distance=Math.hypot(to.x-from.x,to.y-from.y);
+   const count=Math.max(1,Math.ceil(distance*5));
+   let clear=true;
+   for(let j=0;j<=count;j++){
+    const t=j/count;
+    if(!pass(from.x+(to.x-from.x)*t,from.y+(to.y-from.y)*t,mode)){
+     clear=false;break;
+    }
+   }
+   if(clear)return[[from.x,from.y],[to.x,to.y]];
+  }
   const start=cell(sx,sy),goal=cell(gx,gy);
   if(start===goal)return [[from.x,from.y],[to.x,to.y]];
   const roads=preferRoads?landRoads():null;
