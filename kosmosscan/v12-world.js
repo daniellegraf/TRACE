@@ -937,13 +937,13 @@ function showTaxon(item){
 function updatePanel(){
  if(!frame)return;
  const m=frame.metrics||{},e=m.emergence||{};
- const trade=frame.v12||{},industry=frame.v15||{},mobility=frame.mobility||{},ecology=frame.metrics?.ecology||{},pairs=[['mPopulation',m.count],['mBirths',m.demography?.births||0],['mDeaths',m.demography?.deaths||0],['mVehicles',mobility.fleet||0],['mSpecies',e.species],
+ const trade=frame.v12||{},industry=frame.v15||{},mobility=frame.mobility||{},ecology=frame.metrics?.ecology||{},pairs=[['mPopulation',m.count],['mBirths',m.demography?.births||0],['mDeaths',m.demography?.deaths||0],['mExtinctions',m.demography?.extinctions||0],['mCultures',frame.culture?.groups||0],['mVehicles',mobility.fleet||0],['mSpecies',e.species],
  ['mSubspecies',e.taxonomy?.subspecies||0],['mCities',m.cities],['mBuildings',m.social?.constructed??m.buildings],['mShipments',(e.delivered||0)+(trade.completed||0)],
  ['eTransit',(e.inTransit||0)+(trade.activeTrades||0)],
  ['eDeliveries',(e.delivered||0)+(trade.completed||0)],
  ['eMaterials',(e.materialsMoved||0)+(trade.goodsMoved||0)],['eRoads',e.roads],
  ['eCompanies',industry.companies||0],['eForest',industry.harvested||0],
- ['eLumber',industry.lumberProduced||0],['eFabricated',industry.fabricated||0]];
+ ['eLumber',industry.lumberProduced||0],['eFabricated',industry.fabricated||0],['eEnergy',industry.energyProduced||0]];
  for(const [k,v] of pairs)$(k).textContent=fmt(v);
  $('tickLabel').textContent='STEG '+fmt(m.ticks);
  if(m.timeScale!==undefined){
@@ -976,7 +976,7 @@ function updatePanel(){
   }
   if(!entries.length)box.textContent='Inga händelser ännu.';
  }
- const ev=(frame.v11?.events||[]).slice().reverse().concat((m.demography?.recent||[]),(mobility.events||[]));
+ const ev=(frame.v11?.events||[]).slice().reverse().concat((m.demography?.recent||[]),(mobility.events||[]),(frame.culture?.events||[]));
  feedTo('overviewEvents',ev.concat((frame.v12?.events||[]).slice().reverse()).sort((a,b)=>b.step-a.step).slice(0,5));
  feedTo('historyFeed',ev.concat(frame.v12?.events||[],frame.events||[]).sort((a,b)=>(b.step??b.tick)-(a.step??a.tick)).slice(0,90));
  const list=$('cityList');list.replaceChildren();
