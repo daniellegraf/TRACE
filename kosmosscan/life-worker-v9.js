@@ -499,7 +499,7 @@ function foundingSite(c){
   const anchor=c.cities.length?cities[pick(c.cities)-1]:null;
   const x=mod((anchor?.x??c.x)+between(-29,29),W);
   const y=mod((anchor?.y??c.y)+between(-23,23),H);
-  if(nutrition[pos(x,y)]+.3*water[pos(x,y)]<.23)continue;
+  if(terrain[pos(x,y)]===0||nutrition[pos(x,y)]+.3*water[pos(x,y)]<.23)continue;
   if(cities.some(t=>Math.hypot(t.x-x,t.y-y)<7.2))continue;
   return{x,y};
  }
