@@ -9,7 +9,7 @@
 function create(random){
  const R=random||Math.random,W=180,H=112,clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
  const mod=(a,b)=>(a%b+b)%b,point=(x,y)=>(Math.floor(y)*W+Math.floor(x));
- let fleet=[],links=[],events=[],nextVehicle=0,nextLink=0,produced=0,delivered=0;
+ let fleet=[],links=[],events=[],nextVehicle=0,nextLink=0,produced=0,delivered=0,energyConsumed=0;
  let lastStep=-1;
  const vehicleKinds={
   bicycle:{cost:.20,capacity:.8,speed:1.55,wear:.002},
@@ -103,6 +103,10 @@ function create(random){
   for(const plan of possible){
    const spec=vehicleKinds[plan.mode];
    if(requested>spec.capacity)continue;
+   const distance=Math.hypot(to.x-from.x,to.y-from.y);
+   const energyNeeded=['truck','train','aircraft'].includes(plan.mode)?
+    (.25+distance*(plan.mode==='aircraft'?.050:.024)+requested*.06):0;
+   if(energyNeeded&&(stock.energy||0)<energyNeeded)continue;
    let vehicle=fleet.find(v=>v.garageCity===from.id&&v.mode===plan.mode&&
     v.status==='idle'&&v.condition>.14);
    if(!vehicle&&((stock.material||0)>=spec.cost+.1+
@@ -120,11 +124,12 @@ function create(random){
      ' faktiska materialenheter.',{vehicleId:vehicle.id,city:from.id,actor:actor.id});
    }
    if(!vehicle)continue;
+   if(energyNeeded){stock.energy-=energyNeeded;energyConsumed+=energyNeeded;}
    vehicle.status='carrying';vehicle.garageCity=null;vehicle.driver=actor.id;
    vehicle.cargo=requested;vehicle.route=[from.id,to.id];
    actor.vehicleId=vehicle.id;
    return{vehicleId:vehicle.id,mode:plan.mode,
-    route:plan.route,capacity:spec.capacity,speed:spec.speed};
+    route:plan.route,capacity:spec.capacity,speed:spec.speed,energyConsumed:energyNeeded};
   }
   actor.vehicleId=null;
   return{vehicleId:null,mode:'walk',route:[[from.x,from.y],[to.x,to.y]],capacity:requested,speed:1};
@@ -192,7 +197,7 @@ function create(random){
  function view(w){
   const modes={};
   for(const v of fleet)modes[v.mode]=(modes[v.mode]||0)+1;
-  return{fleet:fleet.length,produced,deliveries:delivered,modes,
+  return{fleet:fleet.length,produced,deliveries:delivered,modes,energyConsumed:+energyConsumed.toFixed(3),
    links:links.filter(l=>l.status==='complete').slice(-80)
     .map(x=>({...x,workers:x.workers.slice(-8)})),
    active:fleet.filter(v=>v.status==='carrying').slice(-80)
@@ -205,10 +210,11 @@ function create(random){
    events:events.slice(-12)};
  }
  function snapshot(){return{version:1,fleet,links,events,nextVehicle,nextLink,
-  produced,delivered,lastStep};}
+  produced,delivered,energyConsumed,lastStep};}
  function restore(data){fleet=data?.fleet||[];links=data?.links||[];
   events=data?.events||[];nextVehicle=data?.nextVehicle||0;
   nextLink=data?.nextLink||0;produced=data?.produced||0;delivered=data?.delivered||0;
+  energyConsumed=data?.energyConsumed||0;
   lastStep=-1;}
  return{assign,finish,speedFactor,step,view,snapshot,restore};
 }
