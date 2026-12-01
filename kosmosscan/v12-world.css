@@ -145,3 +145,14 @@
  .map-toolbar #turboMapBtn{font-size:20px!important}
  .map-toolbar #turboMapBtn.is-turbo{background:#dce7a8!important;color:#163528!important}
 }
+
+
+/* V15: traceable production and firm ledgers, responsive without HUD bloat */
+.company-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));
+ gap:10px;align-content:start;margin-bottom:12px}
+.company-grid .object-card{min-height:110px}
+.company-grid .object-card p{font-size:12px;line-height:1.55}
+#industryFeed{max-height:430px;overflow:auto;scrollbar-width:thin}
+#companyBody,#industryFeed{margin-bottom:20px}
+@media(max-width:690px){.company-grid{grid-template-columns:1fr}
+ #industryFeed{max-height:320px}}
