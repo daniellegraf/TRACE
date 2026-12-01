@@ -137,7 +137,7 @@ function building(ctx,city,asset,p,scale){
   const shown=Math.min(34,count),dy=h/(shown+.45);
   for(let f=0;f<shown;f++){
    const yy=-dy*(f+.65);
-   line(ctx,-w*.46,yy,w*.48,yy+depth*.15,'#2d4a50',clamp(.65,r*.055,.65,1.8));
+   line(ctx,-w*.46,yy,w*.48,yy+depth*.15,'#2d4a50',clamp(r*.055,.65,1.8));
    for(let j=0;j<3;j++){
     const xx=-w*.36+j*w*.14,ww=Math.max(.85,w*.073);
     ctx.fillStyle=f%3===0?'#ead9aa':'#70999a';
