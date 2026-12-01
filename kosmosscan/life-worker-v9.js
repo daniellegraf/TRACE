@@ -173,9 +173,10 @@ function setup(newSeed){
 }
 function eligibleParent(){
  let choice=null,score=-Infinity;
- for(let j=0;j<9;j++){
+ for(let j=0;j<12;j++){
   const a=D15.pick(agents,rand);
-  if(!a||a.age<a.g.bio.latency||a.energy<.24)continue;
+  if(!a||a.age<a.g.bio.latency||a.age>=a.lifeSpan*.89||
+   a.energy<.34||step<(a.nextBirthStep||0))continue;
   // Darwinian differential reproductive success while every agent persists.
   const j=pos(a.x,a.y),g=a.g.bio||{};
   const thermal=clamp(1-Math.abs(temperature[j]-(g.temperatureOpt??.5))*.95,.18,1);
@@ -201,7 +202,9 @@ function pickMate(parent){
   let idx=occupancy[pos(cx,cy)],local=0;
   while(idx>=0&&local++<4){
    const mate=agents[idx];idx=nextAgent[idx];
-   if(!mate||mate.alive===false||mate===parent||mate.age<mate.g.bio.latency||mate.energy<.24)continue;
+   if(!mate||mate.alive===false||mate===parent||
+     mate.age<mate.g.bio.latency||mate.age>=mate.lifeSpan*.89||
+     mate.energy<.33||step<(mate.nextBirthStep||0))continue;
    if(mate.g.bio.reproduction==='clonal')continue;
    const distance=Math.hypot(mate.x-parent.x,mate.y-parent.y);
    if(distance>radius*1.5)continue;
@@ -215,23 +218,36 @@ function pickMate(parent){
  return chosen;
 }
 function budgetBirths(dt){
- // Rate target 18 births/s (15–30 configurable); selection is reproductive,
- // not mortality-based. Actual births depend on fitness and eligibility.
- birthCredit+=Math.min(dt,450)*18*rateFactor/1000;
- const count=Math.min(24,Math.floor(birthCredit));
- let born=0;
- for(let j=0;j<count;j++){
+ // Every mating creates a genuine litter of 4–5 genetically unique babies.
+ // Asexual births create 1–3 offspring. All children join real generations.
+ // Rate is target reproductive EVENTS/second, not fabricated population.
+ const liveCount=D15.count();
+ const pressure=liveCount>85000?clamp(85000/liveCount,.35,1):1;
+ birthCredit+=Math.min(dt,450)*10.5*rateFactor*pressure/1000;
+ const attempts=Math.min(14,Math.floor(birthCredit));
+ let attempted=0;
+ for(let j=0;j<attempts;j++){
+  attempted++;
   const parent=eligibleParent();
-  if(!parent)break;
+  if(!parent)continue;
   const mate=pickMate(parent);
-  const extraCost=.11+(parent.body.cost||.1)*.025;
-  if(parent.energy<extraCost+.15)continue;
-  parent.energy=Math.max(.08,parent.energy-extraCost);
-  if(mate)mate.energy=Math.max(.08,mate.energy-extraCost*.4);
-  organism(parent,null,mate);if(mate)sexualBirths++;else clonalBirths++;
-  rateBorn++;born++;
+  const litter=mate?4+((rand()*2)|0):1+((rand()*3)|0);
+  const totalCost=.12+litter*(.046+(parent.body.cost||.1)*.004);
+  if(parent.energy<totalCost+.14)continue;
+  if(mate&&mate.energy<.20+litter*.015)continue;
+  parent.energy=Math.max(.08,parent.energy-totalCost*.72);
+  if(mate)mate.energy=Math.max(.08,mate.energy-totalCost*.43);
+  const earliest=step+3+((rand()*6)|0);
+  parent.nextBirthStep=earliest;
+  if(mate)mate.nextBirthStep=earliest;
+  for(let child=0;child<litter;child++){
+   const newborn=organism(parent,null,mate);
+   newborn.litterSize=litter;newborn.litterOrder=child+1;
+   if(mate)sexualBirths++;else clonalBirths++;
+   rateBorn++;
+  }
  }
- birthCredit=Math.min(50,Math.max(0,birthCredit-born));
+ birthCredit=Math.min(40,Math.max(0,birthCredit-attempted));
 }
 function buildSpatial(){
  if(nextAgent.length<agents.length)nextAgent=new Int32Array(Math.ceil(agents.length*1.3));
@@ -737,8 +753,8 @@ function render(){
  const left=camera.x-viewW*.5,right=camera.x+viewW*.5;
  const top=camera.y-viewH*.5,bottom=camera.y+viewH*.5;
  const cap=camera.zoom<1.45
-  ?(D15.count()<650?75:Math.max(0,Math.round(45*(1-(D15.count()-650)/650))))
-  :camera.zoom<2.5?68:camera.zoom<5?82:camera.zoom<9?92:104;
+  ?(D15.count()<900?90:Math.max(20,Math.round(70*(1-(D15.count()-900)/12500))))
+  :camera.zoom<2.5?85:camera.zoom<5?120:camera.zoom<9?155:190;
  let inView=0;
  const trophicCensus={producer:0,grazer:0,predator:0,omnivore:0,symbiont:0,unclassified:0};
  const heap=[];
@@ -781,7 +797,9 @@ function render(){
    color:morph.color,segments:morph.segments,eyes:morph.eyes,
    limbs:morph.appendages,energy:a.energy,geneticParts:morph.geneticComplexity,
    maturity:a.maturity,trophic:a.trophic,locomotion:a.locomotion,
-   nodes:morph.nodes.slice(0,camera.zoom<2?16:camera.zoom<6?38:70)};
+   morphology:{...morph.functions,symmetry:morph.symmetry},
+   speciesId:a.speciesId,litterSize:a.litterSize||1,
+   nodes:morph.nodes.slice(0,camera.zoom<2?26:camera.zoom<6?58:115)};
  });
  const livingIds=D15.activeIds(),sampleCount=Math.min(livingIds.length,640),sample=new Uint8Array(sampleCount*4);
  for(let k=0;k<sampleCount;k++){
@@ -930,7 +948,7 @@ function restoreSnapshot(s){
  trophicInteractions=s.trophicInteractions||0;predationInteractions=s.predationInteractions||0;
  mutualisticInteractions=s.mutualisticInteractions||0;viabilitySelections=s.viabilitySelections||0;
  last=0;lastFrame=0;lastStats=clock;lastRateAt=0;updateWindow=0;
- timeScale=Number.isFinite(s.timeScale)?clamp(s.timeScale,1,10000):1;
+ timeScale=Number.isFinite(s.timeScale)?clamp(s.timeScale,1,100000):1;
  virtualDebt=Number.isFinite(s.virtualDebt)?clamp(s.virtualDebt,0,60000):0;
  achievedScale=1;actualCycleRate=0;speedSampleClock=clock;speedSampleCycles=biologicalCycles;
  if(!nextAgent||nextAgent.length<agents.length)nextAgent=new Int32Array(Math.max(512,agents.length));
@@ -1055,7 +1073,7 @@ onmessage=event=>{
   if(!live)return;if(timer!==null)clearTimeout(timer);last=0;paused=false;heartbeat();
  }else if(m.type==='setTimeScale'){
   const requested=Number(m.value);
-  const supported=[1,10,100,1000,5000,10000];
+  const supported=[1,10,100,1000,5000,10000,100000];
   // Never accept arbitrary enormous multipliers as a way to fake speed.
   timeScale=supported.includes(requested)?requested:1;
   virtualDebt=0;
