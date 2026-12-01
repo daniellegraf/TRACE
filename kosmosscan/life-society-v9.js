@@ -514,7 +514,7 @@ function exploration(a,c,city,w){
    const id=w.livingIds?.length?
     w.livingIds[Math.floor(R()*w.livingIds.length)]:1+Math.floor(R()*n);
    const a=w.agents[id-1];
-   if(!a||a.alive===false||a.age<14||a.deliveryId||a.industryJobId||a.tradeJobId)continue;
+   if(!a||a.alive===false||(a.lifeKind&&a.lifeKind!=='human')||a.age<14||a.deliveryId||a.industryJobId||a.tradeJobId)continue;
    const c=w.clans[a.clan];if(!c)continue;
    const p=agent(a);
    if(!c.socialRoster)c.socialRoster=[];
