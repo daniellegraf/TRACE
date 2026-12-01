@@ -53,6 +53,10 @@ function create(genetics){
   lineage.members++;a.taxonomicId=lineage.id;
   return lineage;
  }
+ function death(a){
+  const node=byId.get(a?.taxonomicId);
+  if(node)node.members=Math.max(0,(node.members||0)-1);
+ }
  function lineage(id){
   const result=[];let node=byId.get(id),guard=0;
   while(node&&guard++<128){
@@ -86,7 +90,7 @@ function create(genetics){
   byId=new Map(nodes.map(n=>[n.id,n]));rootBySpecies=new Map();
   for(const node of nodes)if(!node.parentId)rootBySpecies.set(node.speciesId,node.id);
  }
- return{assign,inspect,lineage,view,snapshot,restore};
+ return{assign,death,inspect,lineage,view,snapshot,restore};
 }
 root.V12Taxonomy={create};
 })(typeof self!=='undefined'?self:globalThis);
