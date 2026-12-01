@@ -715,7 +715,9 @@ function siteSummary(city){
   inventory:{...(city.stock||{material:0,food:0})},
   institutionCount:city.organizations?.length||0,
   market:{...(city.economy||{})},
-  industries:E15.forCity(city.id).length,
+  industries:E15.forCity(city.id).length,midrises:(city.assetCounts?.midrise||0),
+  highrises:(city.assetCounts?.highrise||0),shops:(city.assetCounts?.shop||0),
+  malls:(city.assetCounts?.mall||0),
   discoveries:c.inventions.length,language:c.languageAge,grammar:c.grammar,flights:c.launches};
 }
 function details(id){
@@ -819,7 +821,7 @@ function render(){
   const limit=camera.zoom<1.6?48:camera.zoom<3?90:nearby?220:12;
   summary.assets=(c.assets||[]).slice(-limit).map(a=>({
    id:a.id,kind:a.kind,x:a.x,y:a.y,modules:a.modules?.map(m=>[m.kind,m.variant,m.scale,m.angle])||[],
-   architecture:a.architecture||null,capacity:a.capacity||1,
+   architecture:a.architecture||null,capacity:a.capacity||1,floors:a.floors||1,
    author:a.author||null,title:a.title||''
   }));
   summary.works=(c.projects||[]).filter(p=>p.status==='active').slice(-14).map(p=>({
