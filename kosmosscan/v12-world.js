@@ -841,6 +841,7 @@ function showOrganism(agent){
    'Född steg '+fmt(life.born)+' i samhälle #'+life.originClan+
    '. Nuvarande yrke: '+life.profession+
    '. '+(life.workplace?'Arbetsplats: bosättning #'+life.workplace+'. ':'')+
+   (life.householdId?'Släkthushåll #'+life.householdId+'. ':'')+
    'Biografin bygger på registrerade simuleringshändelser.';
   const goal=document.createElement('p');goal.textContent=
    'Aktuellt mål: '+life.goal+'. Orsak: '+life.reason+'.';
@@ -937,7 +938,7 @@ function showTaxon(item){
 function updatePanel(){
  if(!frame)return;
  const m=frame.metrics||{},e=m.emergence||{};
- const trade=frame.v12||{},industry=frame.v15||{},mobility=frame.mobility||{},ecology=frame.metrics?.ecology||{},pairs=[['mPopulation',m.count],['mBirths',m.demography?.births||0],['mDeaths',m.demography?.deaths||0],['mExtinctions',m.demography?.extinctions||0],['mCultures',frame.culture?.groups||0],['mVehicles',mobility.fleet||0],['mSpecies',e.species],
+ const trade=frame.v12||{},industry=frame.v15||{},mobility=frame.mobility||{},ecology=frame.metrics?.ecology||{},pairs=[['mPopulation',m.count],['mBirths',m.demography?.births||0],['mDeaths',m.demography?.deaths||0],['mHouseholds',frame.households?.households||0],['mFunerals',m.demography?.funerals||0],['mExtinctions',m.demography?.extinctions||0],['mCultures',frame.culture?.groups||0],['mVehicles',mobility.fleet||0],['mSpecies',e.species],
  ['mSubspecies',e.taxonomy?.subspecies||0],['mCities',m.cities],['mBuildings',m.social?.constructed??m.buildings],['mShipments',(e.delivered||0)+(trade.completed||0)],
  ['eTransit',(e.inTransit||0)+(trade.activeTrades||0)],
  ['eDeliveries',(e.delivered||0)+(trade.completed||0)],
@@ -976,7 +977,7 @@ function updatePanel(){
   }
   if(!entries.length)box.textContent='Inga händelser ännu.';
  }
- const ev=(frame.v11?.events||[]).slice().reverse().concat((m.demography?.recent||[]),(mobility.events||[]),(frame.culture?.events||[]));
+ const ev=(frame.v11?.events||[]).slice().reverse().concat((m.demography?.recent||[]),(mobility.events||[]),(frame.culture?.events||[]),(frame.households?.recent||[]));
  feedTo('overviewEvents',ev.concat((frame.v12?.events||[]).slice().reverse()).sort((a,b)=>b.step-a.step).slice(0,5));
  feedTo('historyFeed',ev.concat(frame.v12?.events||[],frame.events||[]).sort((a,b)=>(b.step??b.tick)-(a.step??a.tick)).slice(0,90));
  const list=$('cityList');list.replaceChildren();
@@ -1031,6 +1032,26 @@ function updatePanel(){
     ' organismer · '+(sp.trophic||'okänd nisch')+' · '+(sp.locomotion||'okänd rörelse');
   const b=document.createElement('button');b.textContent='UNDERSÖK DNA ↗';b.onclick=()=>send({type:'inspectSpecies',id:sp.id});
   c.append(tag,h,p,b);speciesBox.append(c);
+ }
+ const households=$('householdList');households.replaceChildren();
+ if(activePane==='lives'){
+  for(const household of (frame.households?.preview||[]).slice().reverse()){
+   const article=document.createElement('article');article.className='object-card';
+   const label=document.createElement('div');label.className='kicker';
+   label.textContent='VERKLIGT SLÄKTHUSHÅLL #'+household.id;
+   const h=document.createElement('h3');
+   h.textContent='Föräldrar '+household.parents.map(id=>'#'+id).join(' + ');
+   const p=document.createElement('p');
+   p.textContent=household.children+' avkommor · '+household.living+
+    ' levande medlemmar · '+(household.buildingId?
+     'bostad #'+household.buildingId:'ingen registrerad byggd bostad')+
+    ' · omsorgshändelser '+household.careEvents;
+   const button=document.createElement('button');button.textContent='UTFORSKA EN FÖRÄLDER ↗';
+   button.onclick=()=>send({type:'inspectOrganism',id:household.parents[0]});
+   article.append(label,h,p,button);households.append(article);
+  }
+  if(!households.children.length)
+   households.textContent='När verkliga föräldrar får avkommor kan släkthushåll bildas. De kan få bostäder och fördela faktisk mat.';
  }
  const lives=$('lifeHighlights');lives.replaceChildren();
  if(activePane==='lives'){
