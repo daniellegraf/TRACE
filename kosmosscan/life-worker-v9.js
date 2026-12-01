@@ -651,7 +651,7 @@ function liveSociety(city){
 }
 function societyWorld(){
  return{agents,clans,cities,step,seed,nutrition,water,terrain,
-  pos,foundCity,invent,addEvent,emergence:E11,life:L14,civics:C14,
+  pos,foundCity,invent,addEvent,emergence:E11,life:L14,civics:C14,industry:E15,
   fission:(c,leader)=>culturalFission(c,leader),
   buildings:()=>{buildings++;architectureEvents++;}};
 }
@@ -707,7 +707,7 @@ function siteSummary(city){
   inventory:{...(city.stock||{material:0,food:0})},
   institutionCount:city.organizations?.length||0,
   market:{...(city.economy||{})},
-  industries:E15.view({agents,cities}).companyOverview.filter(x=>x.cityId===city.id).length,
+  industries:E15.forCity(city.id).length,
   discoveries:c.inventions.length,language:c.languageAge,grammar:c.grammar,flights:c.launches};
 }
 function details(id){
