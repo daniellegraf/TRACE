@@ -117,6 +117,7 @@ function create(seed=1){
    if(city)city.registeredPopulation=Math.max(0,(city.registeredPopulation||0)-1);
   }
   if(world.emergence?.death(a,world.step))extinctions++;
+  world.households?.death(a,world);
   world.life?.record(a,'death',world.step,
    'Individual #'+a.id+' died; recorded cause: '+cause,
    {cause,x:a.x,y:a.y,age:a.age,speciesId:a.speciesId},5);
