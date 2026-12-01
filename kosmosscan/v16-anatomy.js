@@ -67,6 +67,8 @@ function form(data){
  if(data.lifeKind==='fish')return 'fish';
  if(data.lifeKind==='bird')return 'bird';
  if(data.lifeKind==='plant')return 'flora';
+ if(data.bodyPlan&&['hunter','herbivore','armored','arthropod','bird','bat',
+  'fish','cephalopod','flora','lifeform'].includes(data.bodyPlan))return data.bodyPlan;
  const m=data.morphology||data.body?.functions||{};
  const kind=data.locomotion||data.body?.locomotion||'walker';
  const limbs=Number(data.limbs||data.appendages||data.body?.appendages||0);
@@ -99,8 +101,9 @@ function form(data){
 }
 function traits(data){
  const m=data.morphology||data.body?.functions||{};
- const h=hash((data.speciesId||data.id||1)*1933);
- return{type:form(data),isHuman:data.lifeKind==='human',key:h,skin:choices.skin[h%choices.skin.length],
+ const h=hash(Math.imul(data.id||1,1933)^Math.imul(data.speciesId||1,8917));
+ return{type:form(data),isHuman:data.lifeKind==='human',sex:data.sex||null,
+  bodyPlan:data.bodyPlan||null,key:h,skin:choices.skin[h%choices.skin.length],
   fur:choices.fur[(h>>>3)%choices.fur.length],
   feather:choices.feathers[(h>>>8)%choices.feathers.length],
   scale:choices.scales[(h>>>13)%choices.scales.length],
@@ -124,6 +127,7 @@ function organicPattern(ctx,t,shade){
 }
 function drawBiped(ctx,t){
  const x=128,skin=t.skin,shade='#4b4d42',hair=t.fur;
+ const feminine=t.isHuman&&t.sex==='female';
  // Anatomically coherent head, shoulders, torso, arms, hips, knees, feet.
  // The species can have different colors, horn/hair and proportions by genes.
  const stance=(t.key%5-2)*1.8,armW=13+(t.m.manipulation||0)*2;
@@ -131,11 +135,11 @@ function drawBiped(ctx,t){
  bone(ctx,[[144,174],[154,207],[163,243]],17,skin,'#f1dcc7');
  ellipse(ctx,98,244,16,6,hair,'#303a39',1.3);
  ellipse(ctx,167,244,16,6,hair,'#303a39',1.3);
- silk(ctx,x,144,36,47,skin,'#f1ddc2');
+ silk(ctx,x,144,feminine?32:36,47,skin,'#f1ddc2');
  silk(ctx,x,183,27,17,skin,'#ebc8aa');
  if(t.isHuman){
   // Readable everyday clothing: shoes, trousers, tunic and short sleeves.
-  const jacket=hs(t.pigment,34,41),fabric=hs(t.pigment+25,20,27);
+  const jacket=hs(t.pigment+(t.key%5)*7,34+(t.key%16),36+(t.key%11)),fabric=hs(t.pigment+25,20+(t.key%18),27);
   bone(ctx,[[110,174],[104,207],[98,236]],14,fabric);
   bone(ctx,[[144,174],[154,207],[163,236]],14,fabric);
   path(ctx,[[104,110],[126,119],[151,110],[156,160],[143,177],
@@ -146,6 +150,14 @@ function drawBiped(ctx,t){
    jacket,'#354644',1.7);
   path(ctx,[[111,177],[145,177],[147,192],[130,194],[110,192]],
    fabric,'#354644',1.1);
+  if(feminine){
+   if((t.key>>>5)%2)
+    path(ctx,[[111,174],[145,174],[153,209],[105,209]],jacket,'#354644',1.5);
+   else{
+    path(ctx,[[110,177],[126,184],[127,226],[108,232]],fabric,'#354644',1.2);
+    path(ctx,[[129,184],[146,177],[152,232],[131,226]],fabric,'#354644',1.2);
+   }
+  }
  }
  bone(ctx,[[105,120],[87,151],[80+stance,184]],armW,skin,'#f1ddc6');
  bone(ctx,[[150,120],[171,154],[179-stance,183]],armW,skin,'#f1ddc6');
@@ -155,11 +167,11 @@ function drawBiped(ctx,t){
    bone(ctx,[[xx-5+k*3,194],[xx-5+k*3,205]],2.2,skin);
  }
  bone(ctx,[[128,105],[128,112]],20,skin,'#e1ba95');
- silk(ctx,128,80,29,34,skin,'#ebd4bd');
+ silk(ctx,128,80,feminine?27:29,34,skin,'#ebd4bd');
  // Ears, eyebrow and nose give a visible facial plane.
  ellipse(ctx,100,81,5,10,skin,'#684a3d',.7);
  ellipse(ctx,156,81,5,10,skin,'#684a3d',.7);
- const hairLength=12+(t.key%13);
+ const hairLength=12+(t.key%13)+(feminine?24:0);
  path(ctx,[[101,73],[107,51],[128,40],[153,55],[156,72],
   [144,60],[131,64],[112,61]],hair,'#3b3e39',1);
  if((t.m.armor||0)>.7){
@@ -171,8 +183,17 @@ function drawBiped(ctx,t){
  ctx.strokeStyle='#704c45';ctx.lineWidth=1.8;ctx.beginPath();
  ctx.moveTo(117,106);ctx.quadraticCurveTo(129,113,139,104);ctx.stroke();
  if(hairLength>17){
-  bone(ctx,[[107,56],[98,89]],5,hair);
-  bone(ctx,[[148,55],[158,91]],5,hair);
+  bone(ctx,[[107,56],[98,89]],feminine?9:5,hair);
+  bone(ctx,[[148,55],[158,91]],feminine?9:5,hair);
+ }
+ if(feminine){
+  const long=(t.key>>>8)%3!==0;
+  if(long){
+   path(ctx,[[102,59],[94,72],[91,113],[103,137],[109,115],[107,67]],hair,'#484638',1.4);
+   path(ctx,[[150,56],[163,75],[164,120],[153,140],[148,112],[151,68]],hair,'#484638',1.4);
+  }
+ }else if(t.isHuman&&(t.key>>>7)%5===0){
+  path(ctx,[[111,108],[128,113],[145,106],[135,122],[120,122]],hair,'#564e43',.8);
  }
  // Genetic ornamental sensory structures may be present without clothing.
  if(t.nodes.some(n=>n.type==='horn'||n.type==='antenna'))
@@ -327,7 +348,7 @@ function drawAbstract(ctx,t){
 const cache=new Map(),MAX=340;
 function sprite(data){
  const t=traits(data),stage=clamp(data.maturity??1,.15,1);
- const key=[data.id,data.speciesId||0,t.type,Math.round(stage*6),
+ const key=[data.id,data.speciesId||0,t.type,t.sex||'',data.bodyPlan||'',Math.round(stage*6),
   data.segments,t.key,data.color].join(':');
  if(cache.has(key))return{image:cache.get(key),type:t.type};
  const cv=document.createElement('canvas');cv.width=256;cv.height=288;
