@@ -72,7 +72,10 @@
 <main class="intel" id="intel">
  <section class="pane active" data-pane="overview">
  <div class="metric-row">
-  <article><span>ORGANISMER</span><strong id="mPopulation">—</strong><small>Faktiskt simulerade individer</small></article>
+  <article><span>LEVANDE ORGANISMER</span><strong id="mPopulation">—</strong><small>Individer som fortfarande agerar</small></article>
+  <article><span>FÖDDA AVKOMMOR</span><strong id="mBirths">—</strong><small>Registrerade biologiska födslar</small></article>
+  <article><span>AVLIDNA INDIVIDER</span><strong id="mDeaths">—</strong><small>Historiska identiteter bevaras</small></article>
+  <article><span>TILLVERKADE FARKOSTER</span><strong id="mVehicles">—</strong><small>Verkliga material- och förarbaserade fordon</small></article>
   <article><span>ARTER</span><strong id="mSpecies">—</strong><small>Genetiska släktlinjer</small></article><article><span>UNDERARTSGRENAR</span><strong id="mSubspecies">—</strong><small>Faktiskt förgrenat DNA</small></article>
   <article><span>BOSÄTTNINGAR</span><strong id="mCities">—</strong><small>Fysiska platser i världen</small></article>
   <article><span>BYGGNADER</span><strong id="mBuildings">—</strong><small>Färdiga konstruktioner</small></article>
@@ -82,7 +85,7 @@
  </section>
  <section class="pane" data-pane="lives">
   <div class="section-head"><div><h2>DISCOVER A LIFE — BIOGRAPHY EXPLORER</h2>
-  <p>Välj ett verkligt organism-ID. Slumpen väljer inte ett påhittat liv.</p></div>
+  <p>Undersök en levande organism. Avlidna förfäder finns kvar i släktträd, DNA och dokumenterad historik.</p></div>
    <div class="life-actions"><button id="randomLifePanel" class="primary">✦ RANDOM LIFE</button>
    <button id="interestingLifePanel">✧ INTERESTING LIFE</button></div></div>
   <div class="feature life-intro">En individs DNA, upplevelser, släktskap, arbetsuppgifter och beslut kommer från simulationens faktiska historik. Vissa liv är ordinära; andra påverkar hela världens utveckling.</div>
@@ -142,6 +145,8 @@
   <div><h2>FAKTISKA FÖRETAG</h2><div id="companyBody" class="company-grid"></div></div>
   <div><h2>PRODUKTION OCH VARUFLÖDEN</h2><div id="industryFeed" class="feed"></div></div>
  </div>
+ <h2>FARKOSTER, TRANSPORTNÄT OCH VERKLIG RÖRELSE</h2>
+ <div id="vehicleBody" class="company-grid"></div>
  <h2>LEVERANSER OCH TRANSAKTIONER</h2><div id="economyBody" class="feed"></div>
  </section>
  <section class="pane" data-pane="history"><div class="section-head"><div><h2>VÄRLDENS HISTORIA</h2><p>Spårbara biologiska och samhälleliga händelser</p></div></div><div id="historyFeed" class="feed"></div></section>
@@ -154,5 +159,5 @@
 <script src="./v13-art.js" defer></script>
 <script src="./v15-terrain.js?rev=15-1-coast" defer></script>
 <script src="./v14-planet.js?rev=14-1-visual" defer></script>
-<script src="./v12-world.js?rev=15-1-industries" defer></script>
+<script src="./v12-world.js?rev=15-2-lifecycles-mobility" defer></script>
 </body></html>
