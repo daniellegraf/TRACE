@@ -752,15 +752,30 @@ function inspectAt(px,py){
  // is displayed in a wide viewport.
  const world={x:((original.x%W)+W)%W,y:((original.y%H)+H)%H};
  const maxDist=clamp(10/view.zoom,1.0,7);
+ const visualSize=clamp(7+Math.pow(view.zoom,1.35)*1.5,8,72);
+ const hitRadius=clamp(visualSize*.56+8,11,52);
+ // Select the organism the user can actually SEE, in screen coordinates,
+ // rather than the nearest hidden world coordinate. In close-up a creature
+ // wins over the entire city's surrounding footprint.
+ const organismHit=[...sampleMap.values()]
+  .filter(a=>a.live&&a.alpha>.12)
+  .map(a=>{const p=coord(a.x,a.y);
+   return{a,dist:Math.hypot(p.x-px,p.y-py)};})
+  .filter(h=>h.dist<hitRadius)
+  .sort((a,b)=>a.dist-b.dist)[0];
+ const inspectLife=()=>{
+  if(!organismHit)return false;
+  const individual=organismHit.a;
+  selectedAgent=individual.data.id;
+  followIndividual(selectedAgent,individual.x,individual.y);
+  $('inspector').classList.remove('hidden');return true;
+ };
+ if(view.zoom>=3.3&&inspectLife())return;
  const sites=frame?.sites||[];
- const found=sites.map(c=>({city:c,dist:Math.hypot(c.x-world.x,c.y-world.y)})).filter(c=>c.dist<maxDist).sort((a,b)=>a.dist-b.dist)[0];
+ const found=sites.map(c=>({city:c,dist:Math.hypot(c.x-world.x,c.y-world.y)}))
+  .filter(c=>c.dist<maxDist).sort((a,b)=>a.dist-b.dist)[0];
  if(found){openCity(found.city);return}
- const near=[...sampleMap.values()].map(a=>({a,dist:Math.hypot(a.x-world.x,a.y-world.y)}))
-  .filter(a=>a.dist<maxDist*.55).sort((a,b)=>a.dist-b.dist)[0];
- if(near){
-  selectedAgent=near.a.data.id;followIndividual(selectedAgent,near.a.x,near.a.y);
-  $('inspector').classList.remove('hidden');
- }
+ inspectLife();
 }
 function drawPhenotype(body,identity=1){
  const cvs=document.createElement('canvas');cvs.className='dna';
