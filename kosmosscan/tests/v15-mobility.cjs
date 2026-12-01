@@ -11,7 +11,7 @@ const terrain=new Uint8Array(W*H).fill(2);
 const road={id:1,from:1,to:2,polyline:[[40,40],[55,40],[75,40]]};
 const cities=[
  {id:1,name:'Westfield',x:40,y:40,clan:0,
-  stock:{food:15,material:30},assets:[
+  stock:{food:15,material:30,energy:40},assets:[
    {id:12,kind:'transport'},{id:13,kind:'workshop'},
    {id:14,kind:'factory'},{id:15,kind:'power'}]},
  {id:2,name:'Eastgate',x:75,y:40,clan:0,
