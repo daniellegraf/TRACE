@@ -51,6 +51,18 @@ function create(random,genetics,taxonomy){
    novelty:.5,plans:0,visits:0,successes:0};
   a.episodes=[];
  }
+ function death(a,step){
+  const speciesRecord=speciesByID(a?.speciesId);
+  if(!speciesRecord)return;
+  speciesRecord.size=Math.max(0,(speciesRecord.size||0)-1);
+  T12.death(a);
+  if(speciesRecord.size===0){
+   speciesRecord.extinct=step;
+   history.push({step,type:'extinction',actor:a.id,id:speciesRecord.id,
+    text:'Biologisk släktlinje #'+speciesRecord.id+' saknar nu levande individer.'});
+   if(history.length>300)history.shift();
+  }
+ }
  function selectGoal(a,w){
   const c=a.cognition;if(!c)return;
   const g=a.g,j=w.pos(a.x,a.y),food=w.nutrition[j],city=w.cityNear(a);
@@ -394,7 +406,7 @@ function create(random,genetics,taxonomy){
     maxDepth:taxonomyView.maxDepth,roots:taxonomyView.roots},
    inTransit:shipments.filter(s=>s.status==='transit').length,delivered,
    materialsMoved:totalCargo,cognitiveDecisions:decisions};}
- return{register,agentTick,dispatch,complete,roadEffect,cityNear,inspect,inspectSpecies,
+ return{register,death,agentTick,dispatch,complete,roadEffect,cityNear,inspect,inspectSpecies,
   inspectTaxon:id=>T12.inspect(id),snapshot,restore,view,diagnostics};
 }
 root.V11Emergence={create};
