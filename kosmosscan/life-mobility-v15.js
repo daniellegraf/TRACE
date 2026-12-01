@@ -104,11 +104,11 @@ function create(random){
    const spec=vehicleKinds[plan.mode];
    if(requested>spec.capacity)continue;
    let vehicle=fleet.find(v=>v.owner===from.id&&v.mode===plan.mode&&
-    v.status==='idle'&&v.condition>.14);
+    v.status==='idle'&&v.garageCity===from.id&&v.condition>.14);
    if(!vehicle&&((stock.material||0)>=spec.cost+.1)){
     stock.material-=spec.cost;
     vehicle={id:++nextVehicle,mode:plan.mode,owner:from.id,builder:actor.id,
-     created:w.step,driver:null,status:'idle',capacity:spec.capacity,
+     created:w.step,driver:null,status:'idle',garageCity:from.id,capacity:spec.capacity,
      weight:spec.cost*3,speed:spec.speed,condition:1,expendedMaterial:spec.cost,
      cargo:0,deliveries:0,distance:0,route:null,location:{x:from.x,y:from.y}};
     fleet.push(vehicle);produced++;
@@ -119,7 +119,7 @@ function create(random){
      ' faktiska materialenheter.',{vehicleId:vehicle.id,city:from.id,actor:actor.id});
    }
    if(!vehicle)continue;
-   vehicle.status='carrying';vehicle.driver=actor.id;
+   vehicle.status='carrying';vehicle.garageCity=null;vehicle.driver=actor.id;
    vehicle.cargo=requested;vehicle.route=[from.id,to.id];
    actor.vehicleId=vehicle.id;
    return{vehicleId:vehicle.id,mode:plan.mode,
@@ -132,7 +132,8 @@ function create(random){
   const v=fleet.find(v=>v.id===order?.vehicleId);
   if(!v)return;
   v.status='idle';v.driver=null;v.route=null;v.cargo=0;
-  if(success){v.deliveries++;delivered++;}
+  if(success){v.deliveries++;delivered++;v.garageCity=order.to;}
+  else v.garageCity=null;
   v.condition=clamp(v.condition-(vehicleKinds[v.mode]?.wear||.005),0,1);
   v.location={x:a.x,y:a.y};a.vehicleId=null;
  }
