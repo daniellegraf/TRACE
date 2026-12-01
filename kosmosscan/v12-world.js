@@ -981,7 +981,7 @@ function showTaxon(item){
 function updatePanel(){
  if(!frame)return;
  const m=frame.metrics||{},e=m.emergence||{};
- const trade=frame.v12||{},industry=frame.v15||{},mobility=frame.mobility||{},ecology=frame.metrics?.ecology||{},pairs=[['mPopulation',m.count],['mBirths',m.demography?.births||0],['mDeaths',m.demography?.deaths||0],['mHouseholds',frame.households?.households||0],['mFunerals',m.demography?.funerals||0],['mExtinctions',m.demography?.extinctions||0],['mCultures',frame.culture?.groups||0],['mVehicles',mobility.fleet||0],['mSpecies',e.species],
+ const trade=frame.v12||{},industry=frame.v15||{},mobility=frame.mobility||{},ecology=frame.metrics?.ecology||{},pairs=[['mPopulation',m.count],['mHumans',ecology.habitats?.human||0],['mBirths',m.demography?.births||0],['mDeaths',m.demography?.deaths||0],['mHouseholds',frame.households?.households||0],['mFunerals',m.demography?.funerals||0],['mExtinctions',m.demography?.extinctions||0],['mCultures',frame.culture?.groups||0],['mVehicles',mobility.fleet||0],['mSpecies',e.species],
  ['mSubspecies',e.taxonomy?.subspecies||0],['mCities',m.cities],['mBuildings',m.social?.constructed??m.buildings],['mShipments',(e.delivered||0)+(trade.completed||0)],
  ['eTransit',(e.inTransit||0)+(trade.activeTrades||0)],
  ['eDeliveries',(e.delivered||0)+(trade.completed||0)],
@@ -1281,7 +1281,7 @@ function openPanel(p){
  if(frame)updatePanel();
 }
 function initWorker(supplied,restore){
- worker?.terminate();worker=new Worker('./life-worker-v9.js?rev=16-3-ecology-recovery');
+ worker?.terminate();worker=new Worker('./life-worker-v9.js?rev=16-4-habitat-nav');
  seed=Number(supplied)>>>0||119073;sampleMap.clear();window.KosmosAnatomyV16?.clear();window.KosmosArtV13?.clear();window.KosmosPlanetV14?.clear();terrainLOD?.dispose();terrainLOD=null;frame=null;geography=null;terrainCanvas=null;centered=false;
  selectedCity=null;selectedAgent=null;followAgentId=0;cameraOverride=false;follow=true;paused=false;
  timeScale=Number(restore?.timeScale)||1;
@@ -1333,6 +1333,11 @@ function initWorker(supplied,restore){
   else if(msg.type==='speciesDetail'){renderSpecies(msg.data);}
   else if(msg.type==='taxonDetail'){showTaxon(msg.data);}
   else if(msg.type==='organismDetail'){showOrganism(msg.agent);$('inspector').classList.remove('hidden');}
+  else if(msg.type==='foundHuman'){
+   if(!msg.id){announce('Inga levande människor finns just nu.');return;}
+   followIndividual(msg.id,msg.x,msg.y);
+   announce('Följer människa #'+msg.id+' · '+msg.count+' levande människor.');
+  }
   else if(msg.type==='randomLife'){
    if(!msg.id){announce('Inga organismer finns ännu.');return;}
    selectedCity=null;selectedAgent=msg.id;
@@ -1422,7 +1427,8 @@ canvas.addEventListener('pointercancel',e=>{
 });
 $('zoomIn').onclick=()=>zoomAt(1.35);$('zoomOut').onclick=()=>zoomAt(.74);
  function discoverLife(mode){send({type:'randomLife',mode});}
- $('surpriseBtn').onclick=()=>discoverLife('random');
+ $('findHumanBtn').onclick=()=>send({type:'findHuman'});
+$('surpriseBtn').onclick=()=>discoverLife('random');
  $('notableBtn').onclick=()=>discoverLife('interesting');
  $('randomLifePanel').onclick=()=>discoverLife('random');
  $('interestingLifePanel').onclick=()=>discoverLife('interesting');
