@@ -859,11 +859,13 @@ function showTaxon(item){
 function updatePanel(){
  if(!frame)return;
  const m=frame.metrics||{},e=m.emergence||{};
- const trade=frame.v12||{},ecology=frame.metrics?.ecology||{},pairs=[['mPopulation',m.count],['mSpecies',e.species],
+ const trade=frame.v12||{},industry=frame.v15||{},ecology=frame.metrics?.ecology||{},pairs=[['mPopulation',m.count],['mSpecies',e.species],
  ['mSubspecies',e.taxonomy?.subspecies||0],['mCities',m.cities],['mBuildings',m.social?.constructed??m.buildings],['mShipments',(e.delivered||0)+(trade.completed||0)],
  ['eTransit',(e.inTransit||0)+(trade.activeTrades||0)],
  ['eDeliveries',(e.delivered||0)+(trade.completed||0)],
- ['eMaterials',(e.materialsMoved||0)+(trade.goodsMoved||0)],['eRoads',e.roads]];
+ ['eMaterials',(e.materialsMoved||0)+(trade.goodsMoved||0)],['eRoads',e.roads],
+ ['eCompanies',industry.companies||0],['eForest',industry.harvested||0],
+ ['eLumber',industry.lumberProduced||0],['eFabricated',industry.fabricated||0]];
  for(const [k,v] of pairs)$(k).textContent=fmt(v);
  $('tickLabel').textContent='STEG '+fmt(m.ticks);
  if(m.timeScale!==undefined){
@@ -1010,6 +1012,35 @@ function updatePanel(){
    row.append(title,desc);partnerships.append(row);
   }
  }
+ const firms=$('companyBody');firms.replaceChildren();
+ const industryEvents=$('industryFeed');industryEvents.replaceChildren();
+ if(activePane==='economy'){
+  const kinds={sawmill:'SÅGVERK',fabrication:'INDUSTRI',agriculture:'JORDBRUK',market:'HANDEL'};
+  const cityNames=new Map((frame.sites||[]).map(x=>[x.id,x.name]));
+  for(const firm of (industry.companyOverview||[]).slice(-20).reverse()){
+   const article=document.createElement('article');article.className='object-card';
+   const label=document.createElement('div');label.className='kicker';
+   label.textContent=(kinds[firm.kind]||firm.kind)+' · FÖRETAG #'+firm.id;
+   const h=document.createElement('h3');
+   h.textContent=cityNames.get(firm.cityId)||'Bosättning #'+firm.cityId;
+   const info=document.createElement('p');
+   info.textContent='Grundare '+(firm.founder?'#'+firm.founder:'kollektiv verksamhet')+
+    ' · byggnad #'+firm.assetId+
+    ' · bearbetat '+Number(firm.manufactured||0).toFixed(2)+
+    ' · sålt '+Number(firm.sold||0).toFixed(2);
+   article.append(label,h,info);firms.append(article);
+  }
+  if(!(industry.companyOverview||[]).length)
+   firms.textContent='Inga verkliga företag ännu. De kan grundas när relevanta arbetsplatser har byggts.';
+  for(const event of (industry.events||[]).slice().reverse()){
+   const box=document.createElement('div');box.className='feed-entry';
+   const small=document.createElement('time');small.textContent='STEG '+fmt(event.step);
+   const p=document.createElement('p');p.textContent=event.text;
+   box.append(small,p);industryEvents.append(box);
+  }
+  if(!(industry.events||[]).length)
+   industryEvents.textContent='Ännu ingen registrerad skogs- eller industriproduktion.';
+ }
  const eco=$('economyBody');eco.replaceChildren();
  const tradeData=activePane==='economy'?(frame.v12||{}):{};
  for(const o of (tradeData.carriers||[]).slice(-25).reverse()){
@@ -1052,7 +1083,7 @@ function openPanel(p){
  if(frame)updatePanel();
 }
 function initWorker(supplied,restore){
- worker?.terminate();worker=new Worker('./life-worker-v9.js?rev=14-3-turbo');
+ worker?.terminate();worker=new Worker('./life-worker-v9.js?rev=15-1-industries');
  seed=Number(supplied)>>>0||119073;sampleMap.clear();window.KosmosArtV13?.clear();window.KosmosPlanetV14?.clear();terrainLOD?.dispose();terrainLOD=null;frame=null;geography=null;terrainCanvas=null;centered=false;
  selectedCity=null;selectedAgent=null;followAgentId=0;cameraOverride=false;follow=true;paused=false;
  timeScale=Number(restore?.timeScale)||1;
