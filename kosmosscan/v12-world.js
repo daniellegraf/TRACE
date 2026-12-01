@@ -94,6 +94,7 @@ function followIndividual(id,x,y){
  cameraChanged(true);
  send({type:'followOrganism',id:agentId});
  send({type:'inspectOrganism',id:agentId});
+ $('inspector').classList.remove('hidden');
  announce('Följer organism #'+agentId+' · klicka CENTRERA för att avsluta');
 }
 function centerOnLife(){
@@ -782,13 +783,13 @@ function inspectAt(px,py){
  if(found){openCity(found.city);return}
  inspectLife();
 }
-function drawPhenotype(body,identity=1,maturity=1,speciesId=null){
+function drawPhenotype(body,identity=1,maturity=1,speciesId=null,identityTraits={}){
  const cvs=document.createElement('canvas');cvs.className='dna';
  cvs.width=360;cvs.height=320;
  if(window.KosmosAnatomyV16&&body?.nodes?.length){
   window.KosmosAnatomyV16.portrait(cvs.getContext('2d'),
    {id:identity,speciesId:speciesId||body.speciesId||identity,
-    nodes:body.nodes,segments:body.segments,limbs:body.appendages,
+    ...identityTraits,nodes:body.nodes,segments:body.segments,limbs:body.appendages,
     color:body.color,maturity,locomotion:body.locomotion,
     trophic:body.trophic,morphology:{...(body.functions||{}),
     symmetry:body.symmetry}},360,320);
@@ -818,10 +819,12 @@ function showOrganism(agent){
  const tag=document.createElement('small');tag.textContent='INDIVID · GEN '+agent.gen;out.append(tag);
  const h=document.createElement('h2');h.textContent=
   (agent.agency?.name?agent.agency.name+' · ':'')+'Organism #'+agent.id;out.append(h);
- out.append(drawPhenotype(agent.body,agent.id,agent.maturity??1,agent.speciesId));
+ out.append(drawPhenotype(agent.body,agent.id,agent.maturity??1,agent.speciesId,
+  {sex:agent.sex,lifeKind:agent.lifeKind,bodyPlan:agent.bodyPlan}));
  const em=agent.emergence||{};
  const morphologyName=window.KosmosAnatomyV16?.classify({
   id:agent.id,segments:agent.body?.segments,limbs:agent.body?.appendages,
+  lifeKind:agent.lifeKind,bodyPlan:agent.bodyPlan,
   locomotion:agent.body?.locomotion,trophic:agent.body?.trophic,
   morphology:{...(agent.body?.functions||{}),symmetry:agent.body?.symmetry}
  })||'okänd';
@@ -833,6 +836,8 @@ function showOrganism(agent){
   arthropod:'Leddjurslik kroppsform',armored:'Pansrad djurform',
   flora:'Växtlik kroppsform',lifeform:'Unik organism'}[morphologyName]||'Unik organism';
  const rows=[['Kroppsplan',labelMorph],
+ ['Artlinje',agent.speciesLabel||('Art #'+agent.speciesId)],
+ ...(agent.sex?[['Biologiskt kön',agent.sex==='female'?(agent.lifeKind==='human'?'Kvinna':'Hona'):(agent.lifeKind==='human'?'Man':'Hane')]]:[]),
  ['Tillväxt / mognad',Math.round((agent.maturity??1)*100)+' %'],
  ...(agent.litterSize>1?[['Födelsekull',agent.litterOrder+' av '+agent.litterSize+' syskon']]:[]),
  ['Livsstatus',agent.alive===false?'Avliden':'Levande'],
@@ -1286,7 +1291,7 @@ function openPanel(p){
  if(frame)updatePanel();
 }
 function initWorker(supplied,restore){
- worker?.terminate();worker=new Worker('./life-worker-v9.js?rev=16-4-habitat-nav');
+ worker?.terminate();worker=new Worker('./life-worker-v9.js?rev=17-1-biodiversity-civic-follow');
  seed=Number(supplied)>>>0||119073;sampleMap.clear();window.KosmosAnatomyV16?.clear();window.KosmosArtV13?.clear();window.KosmosPlanetV14?.clear();terrainLOD?.dispose();terrainLOD=null;frame=null;geography=null;terrainCanvas=null;centered=false;
  selectedCity=null;selectedAgent=null;followAgentId=0;cameraOverride=false;follow=true;paused=false;
  timeScale=Number(restore?.timeScale)||1;
@@ -1340,19 +1345,14 @@ function initWorker(supplied,restore){
   else if(msg.type==='organismDetail'){showOrganism(msg.agent);$('inspector').classList.remove('hidden');}
   else if(msg.type==='foundHuman'){
    if(!msg.id){announce('Inga levande människor finns just nu.');return;}
+   selectedAgent=msg.id;selectedCity=null;
    followIndividual(msg.id,msg.x,msg.y);
    announce('Följer människa #'+msg.id+' · '+msg.count+' levande människor.');
   }
   else if(msg.type==='randomLife'){
    if(!msg.id){announce('Inga organismer finns ännu.');return;}
    selectedCity=null;selectedAgent=msg.id;
-   follow=false;cameraOverride=true;stopFollowingIndividual();
-   if(Number.isFinite(msg.x)&&Number.isFinite(msg.y)){
-    target.x=msg.x;target.y=msg.y;
-   }
-   target.zoom=Math.max(6,Math.min(10,target.zoom));
-   cameraChanged(true);
-   send({type:'inspectOrganism',id:msg.id});
+   followIndividual(msg.id,msg.x,msg.y);
    announce((msg.mode==='interesting'?'Ett dokumenterat ovanligt liv':'Ett uniformt slumpvalt liv')+
     ': organism #'+msg.id+' av '+fmt(msg.population)+'.');
   }
@@ -1438,7 +1438,7 @@ $('surpriseBtn').onclick=()=>discoverLife('random');
  $('randomLifePanel').onclick=()=>discoverLife('random');
  $('interestingLifePanel').onclick=()=>discoverLife('interesting');
 $('centerBtn').onclick=()=>{follow=false;cameraOverride=false;centerOnLife()};
-$('followBtn').onclick=()=>{stopFollowingIndividual();follow=!follow;cameraOverride=!follow;announce(follow?'Följer största aktiva bosättningen.':'Fri kamerastyrning aktiverad.');if(follow)centerOnLife()};
+$('followBtn').onclick=()=>{stopFollowingIndividual();follow=!follow;cameraOverride=!follow;announce(follow?'Följer största aktiva bosättningen. Använd FÖLJ MÄNNISKA för individföljning.':'Fri kamerastyrning aktiverad.');if(follow)centerOnLife()};
 $('layersBtn').onclick=()=>$('layersPanel').classList.toggle('hidden');
 for(const [id,k] of [['layerBuildings','buildings'],['layerRoads','roads'],['layerLife','life'],['layerTraffic','traffic'],['layerLabels','labels']]){
  $(id).onchange=e=>show[k]=e.target.checked;
