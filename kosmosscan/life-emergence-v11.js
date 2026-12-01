@@ -293,6 +293,15 @@ function create(random,genetics,taxonomy){
    text:'Färdig byggnad: '+asset.title});
   if(history.length>300)history.shift();
  }
+ function abort(a,w){
+  if(!a?.deliveryId)return;
+  const job=shipments.find(s=>s.id===a.deliveryId&&s.status==='transit');
+  if(!job)return;
+  job.status='lost';job.finished=w.step;
+  history.push({step:w.step,type:'lost-cargo',actor:a.id,
+   text:'Arbetare #'+a.id+' avled under leverans; reserverat material gick förlorat.'});
+  a.deliveryId=null;
+ }
  function dispatch(w){
   // Resources are reserved from the clan ledger at dispatch and become
   // buildable city inventory only upon a real courier's arrival.
@@ -311,7 +320,7 @@ function create(random,genetics,taxonomy){
    let carrier=null,score=Infinity;
    for(let k=0;k<32;k++){
     const candidate=w.agents[roster.length?roster[(R()*roster.length)|0]-1:(R()*w.agents.length)|0];
-    if(!candidate||candidate.clan!==clan.id||candidate.deliveryId||candidate.tradeJobId||candidate.energy<.1)continue;
+    if(!candidate||candidate.alive===false||candidate.clan!==clan.id||candidate.deliveryId||candidate.tradeJobId||candidate.industryJobId||candidate.energy<.1)continue;
     const d=distance(candidate,city);
     if(d<score){carrier=candidate;score=d;}
    }
@@ -406,7 +415,7 @@ function create(random,genetics,taxonomy){
     maxDepth:taxonomyView.maxDepth,roots:taxonomyView.roots},
    inTransit:shipments.filter(s=>s.status==='transit').length,delivered,
    materialsMoved:totalCargo,cognitiveDecisions:decisions};}
- return{register,death,agentTick,dispatch,complete,roadEffect,cityNear,inspect,inspectSpecies,
+ return{register,death,abort,agentTick,dispatch,complete,roadEffect,cityNear,inspect,inspectSpecies,
   inspectTaxon:id=>T12.inspect(id),snapshot,restore,view,diagnostics};
 }
 root.V11Emergence={create};
