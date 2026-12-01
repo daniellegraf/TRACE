@@ -115,6 +115,9 @@ function create(random){
   for(const plan of possible){
    const spec=vehicleKinds[plan.mode];
    if(requested>spec.capacity)continue;
+   const first={x:plan.route[0][0],y:plan.route[0][1]};
+   const approach=w.navigation?.route(actor,first,'land',true);
+   if(w.navigation&&!approach)continue; // Driver cannot board from another island.
    const distance=Math.hypot(to.x-from.x,to.y-from.y);
    const energyNeeded=['truck','train','aircraft'].includes(plan.mode)?
     (.25+distance*(plan.mode==='aircraft'?.050:.024)+requested*.06):0;
@@ -140,9 +143,7 @@ function create(random){
    vehicle.status='carrying';vehicle.garageCity=null;vehicle.driver=actor.id;
    vehicle.cargo=requested;vehicle.route=[from.id,to.id];
    actor.vehicleId=vehicle.id;
-   // The builder/driver approaches the real depot by land before departure.
-   const first={x:plan.route[0][0],y:plan.route[0][1]};
-   const approach=w.navigation?.route(actor,first,'land',true);
+   // Driver actually walks to the depot before using the vehicle.
    const route=approach?.length>1?[...approach.slice(0,-1),...plan.route]:plan.route;
    return{vehicleId:vehicle.id,mode:plan.mode,
     route,capacity:spec.capacity,speed:spec.speed,energyConsumed:energyNeeded};
