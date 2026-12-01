@@ -126,7 +126,7 @@ function create(random){
    if(!actor)continue;
    const amount=Math.min(2.4,available,Math.max(.5,3.8-(dest.stock?.[kind]||0)));
    if(amount<.65)continue;
-   const transport=w.mobility?.assign(w,city,dest,actor,amount)||
+   const transport=w.mobility?.assign(w,city,dest,actor,amount,kind)||
     {vehicleId:null,mode:'walk',route:[[city.x,city.y],[dest.x,dest.y]]};
    city.stock[kind]-=amount; // Physical inventory now belongs to the actual carrier.
    const order={id:++nextOrder,from:city.id,to:dest.id,kind,amount,
