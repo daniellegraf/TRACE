@@ -26,10 +26,12 @@ function create(seed=1){
   // Distinct heritable developmental and metabolism features predict life span.
   // This is a simplified model of life-history evolution, not a human clock.
   if(!Number.isFinite(a.lifeSpan)){
-   const baseline=clamp(530+(bio.latency||14)*21+
-     (functions.armor||0)*135+(functions.storage||0)*160+
-     (functions.processing||0)*90-(functions.cost||0)*75,330,2800);
-   a.lifeSpan=Math.max(150,Math.round(baseline*(.81+random()*.38)));
+   // Generational longevity V16: long-lived adult populations coexist
+   // while successive cohorts reproduce. Genes still influence lifespan.
+   const baseline=clamp(2600+(bio.latency||14)*44+
+     (functions.armor||0)*300+(functions.storage||0)*340+
+     (functions.processing||0)*180-(functions.cost||0)*110,2400,8200);
+   a.lifeSpan=Math.max(2200,Math.round(baseline*(.87+random()*.33)));
   }
   a.alive=true;a.livingSlot=living.length;living.push(a.id);
   if(a.parents?.some(Number.isInteger))births++;
@@ -131,16 +133,19 @@ function create(seed=1){
   // Aging follows actual simulated biological ticks; a death does NOT occur
   // merely because the renderer, clock display, or tab becomes active.
   if(a.age>=a.lifeSpan)return die(a,'åldersrelaterad funktionssvikt',world);
-  if(a.age>100&&a.age%64===0){
-   const scarcity=clamp((.14-a.energy)*1.3,0,.24);
-   const injury=clamp((a.recentPredation||0)*.05,0,.04);
-   const health=clamp(1-(a.body?.armor||0)*.12, .65,1);
+  // Extreme scarcity/injury can still be lethal, but ordinary low-energy
+  // fluctuations no longer exterminate whole growing generations.
+  if(a.age>600&&a.age%128===0){
+   const scarcity=clamp((.055-a.energy)*.48,0,.025);
+   const injury=clamp((a.recentPredation||0)*.018,0,.014);
+   const health=clamp(1-(a.body?.armor||0)*.12,.65,1);
    if(random()<(scarcity+injury)*health)
-    return die(a,scarcity>=injury?'energiunderskott':'predationsskada',world);
+    return die(a,scarcity>=injury?
+      'långvarig energibrist':'predationsskada',world);
   }
   return false;
  }
- function snapshot(){return{version:1,rng,living:living.slice(),births,deaths,
+ function snapshot(){return{version:2,rng,living:living.slice(),births,deaths,
   funerals,extinctions,records:records.slice(),causes:{...causes},legacy,nextCeremony};}
  function restore(data,world,options={}){
   if(!data){
@@ -150,6 +155,14 @@ function create(seed=1){
    return;
   }
   rng=data.rng|0;living=(data.living||[]).slice();
+  // Existing V15 worlds must receive the new lifespan too. Persist V16
+  // version 2 so reloading the same world does not multiply ages again.
+  if((data.version||1)<2){
+   for(const a of world.agents){
+    if(a.alive===false)continue;
+    a.lifeSpan=Math.max(a.age+2200,Math.round((a.lifeSpan||1000)*3.8));
+   }
+  }
   births=data.births||0;deaths=data.deaths||0;funerals=data.funerals||0;
   extinctions=data.extinctions||0;records=(data.records||[]).slice(-180);
   causes={...(data.causes||{})};legacy=!!data.legacy;nextCeremony=data.nextCeremony||0;
