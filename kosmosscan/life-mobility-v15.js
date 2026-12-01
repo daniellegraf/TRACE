@@ -103,8 +103,8 @@ function create(random){
   for(const plan of possible){
    const spec=vehicleKinds[plan.mode];
    if(requested>spec.capacity)continue;
-   let vehicle=fleet.find(v=>v.owner===from.id&&v.mode===plan.mode&&
-    v.status==='idle'&&v.garageCity===from.id&&v.condition>.14);
+   let vehicle=fleet.find(v=>v.garageCity===from.id&&v.mode===plan.mode&&
+    v.status==='idle'&&v.condition>.14);
    if(!vehicle&&((stock.material||0)>=spec.cost+.1+
      (kind==='material'?requested:0))){
     stock.material-=spec.cost;
