@@ -287,13 +287,17 @@ function shapeThought(a,n,food){
 }
 function cycleStart(){
  buildSpatial();const ids=D15.activeIds().slice();cycle={index:0,total:ids.length,ids};
+ // V16 solar-driven primary production grows with a living food-web demand.
+ // Every cell has a climate-defined finite biomass carrying capacity; rates
+ // increase through active plant/soil regeneration, never fake energy ledgers.
+ const biomassRecovery=clamp(.021+Math.sqrt(D15.count()/25000)*.030,.021,.090);
  // V13 resource-recovery fix: the old modulo condition regenerated
  // only 25% of world cells, silently starving all other ecological regions.
  // Every cell now recovers according to its real sunlight/water/soil niche.
  for(let i=0;i<SIZE;i++){
   const base=soil(i%W,(i/W)|0);
   const primary=clamp(base*(.55+sunlight[i]*.32+water[i]*.26),.05,1);
-  const recovery=.0038*(.43+.57*sunlight[i])*(.55+.45*water[i]);
+  const recovery=biomassRecovery*(.43+.57*sunlight[i])*(.55+.45*water[i]);
   nutrition[i]=clamp(nutrition[i]+recovery*(primary-nutrition[i]),0,1);
   signal[i]*=.955;
  }
