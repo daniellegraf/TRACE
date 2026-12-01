@@ -181,8 +181,9 @@ function create(options){
     // renderer multiplies them by this very scale; navigation must do so too.
     const radius=Math.min(13,2.4+Math.sqrt(city.assets?.length||1)*.39);
     const spread=2+((a.id*17)%7)*.34,theta=a.id*2.399963;
-    const x=destination?city.x+destination.x*radius:city.x+Math.cos(theta)*spread;
-    const y=destination?city.y+destination.y*radius:city.y+Math.sin(theta)*spread;
+    const offset=destination?.34+(a.id%9)*.082:0;
+    const x=destination?city.x+destination.x*radius+Math.cos(theta)*offset:city.x+Math.cos(theta)*spread;
+    const y=destination?city.y+destination.y*radius+Math.sin(theta)*offset:city.y+Math.sin(theta)*spread;
     const viable=pass(x,y,'land')?{x,y}:nearest(x,y,'land');
     return{...(viable||{x:city.x,y:city.y}),reason:shift===0?'home':shift===1?'work':shift===2?'shopping':'community'};
    }
