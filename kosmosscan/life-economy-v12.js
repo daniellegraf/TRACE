@@ -97,9 +97,11 @@ function create(random){
   for(const dest of w.cities){
    if(dest.id===source.id)continue;
    const stock=dest.stock?.[kind]||0,dist=hypot(dest,source);
-   const hunger=kind==='food'?2.8:3.5;
+   const hunger=kind==='food'?2.8:kind==='lumber'?2.7:3.5;
    const need=Math.max(0,hunger-stock);
    if(need<=.35)continue;
+   if(kind==='lumber'&&!(dest.projects||[]).some(p=>p.status==='active')&&
+     !(dest.assets||[]).some(a=>a.kind==='factory'||a.kind==='workshop'))continue;
    const social=(dest.clan===source.clan?1.2:.88);
    const value=need*social/(1+dist*.035);
    if(value>score){score=value;best=dest;}
@@ -112,9 +114,10 @@ function create(random){
   for(let k=0;k<n;k++){
    const city=w.cities[(k+Math.floor(w.step/7))%w.cities.length];
    const e=ensure(city,w),kind=city.stock.food>e.reserveFood+1?'food':
+    city.stock.lumber>2.1?'lumber':
     city.stock.material>e.reserveMaterial+1.6?'material':null;
    if(!kind)continue;
-   const available=(city.stock[kind]||0)-(kind==='food'?e.reserveFood:e.reserveMaterial);
+   const available=(city.stock[kind]||0)-(kind==='food'?e.reserveFood:kind==='lumber'?1:e.reserveMaterial);
    const dest=findDemand(w,city,kind,available);
    if(!dest)continue;
    const current=orders.some(o=>o.status==='transit'&&o.from===city.id&&o.to===dest.id&&o.kind===kind);
@@ -147,7 +150,7 @@ function create(random){
    const source=cityOf(w,order.from);
    const se=ensure(source,w);
    const dist=hypot(source,dest);
-   const price=(order.kind==='food'?1.3:2.1)*(1+dist*.008)*
+   const price=(order.kind==='food'?1.3:order.kind==='lumber'?1.8:2.1)*(1+dist*.008)*
     (1+1/Math.max(.2,1+(dest.stock[order.kind]||0)));
    const credit=order.amount*price;
    se.ledger+=credit;dest.economy.ledger-=credit;
@@ -157,6 +160,7 @@ function create(random){
    if(trades.length>300)trades.shift();
    w.life?.traded(a,trades.at(-1),w.step);
    w.civics?.traded(w,trades.at(-1),a);
+   w.industry?.onTrade(trades.at(-1),w);
    completed++;goodsMoved+=order.amount;a.tradeJobId=null;
    chronicle(w.step,'market','Verklig bytesleverans: '+order.amount.toFixed(2)+' '+order.kind+
     ' från '+source.name+' till '+dest.name+'.',{from:source.id,to:dest.id,actor:a.id,trade:nextTrade});
