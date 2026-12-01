@@ -47,8 +47,15 @@ assert(s.cities.reduce((v,c)=>v+c.assets.length,0)>50,
 assert(s.cities.some(c=>c.localRoads?.length>0),
  'Infrastructure workers build physical roads into occupied districts');
 assert(s.economyState.completed>0,'Cities complete real material deliveries');
-assert(Math.abs(s.cities.reduce((v,c)=>v+(c.economy?.ledger||0),0))<1e-7,
- 'Balanced market credit ledger stays conserved');
+// V15 implements identified worker wages, grocery buying and physically
+// stocked companies. The proper zero-sum financial invariant now spans all
+// accounts (municipal IOUs, individual earnings, and shop cash), not only the
+// V13 inter-city municipal ledger.
+const municipal=s.cities.reduce((v,c)=>v+(c.economy?.ledger||0),0);
+const personal=s.agents.reduce((v,a)=>v+(a.wallet||0),0);
+const businesses=(s.industryState?.companies||[]).reduce((v,c)=>v+(c.cash||0),0);
+assert(Math.abs(municipal+personal+businesses)<1e-6,
+ 'Double-entry market credits remain conserved across all genuine owners');
 let growable=0;for(let i=0;i<s.nutrition.length;i++)
  if(i%4!==0&&s.nutrition[i]>.01)growable++;
 assert(growable>10000,
