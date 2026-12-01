@@ -147,10 +147,10 @@ assert(zoomAfter>zoomBefore,'Pinch gesture increases actual camera zoom');
 elById.get('speedBtn').onclick();
 assert.equal(sent.at(-1).type,'setTimeScale',
  'Turbo button requests real worker time acceleration');
-assert.equal(sent.at(-1).value,1000,
- 'One tap should request the ×1000 time-warp target');
-worker.onmessage({data:{type:'timeScale',value:1000,paused:false}});
-assert.equal(elById.get('timeScaleSelect').value,'1000',
+assert.equal(sent.at(-1).value,100000,
+ 'One tap should request the maximum ×100000 real-work time-warp target');
+worker.onmessage({data:{type:'timeScale',value:100000,paused:false}});
+assert.equal(elById.get('timeScaleSelect').value,'100000',
  'Actual worker acknowledgment synchronizes speed selector');
 const speedSelect=elById.get('timeScaleSelect');
 speedSelect.value='10000';
@@ -164,12 +164,12 @@ assert.equal(sent.at(-1).value,1,
 elById.get('turboMapBtn').onclick();
 assert.equal(sent.at(-1).type,'setTimeScale',
  'Map lightning button reaches actual worker speed control');
-assert.equal(sent.at(-1).value,1000,
- 'Map lightning button enables ×1000 with one touch');
+assert.equal(sent.at(-1).value,100000,
+ 'Map lightning button enables ×100000 target with one touch');
 elById.get('turboMapBtn').onclick();
 assert.equal(sent.at(-1).value,1,
  'Map lightning button can return to real-time simulation');
 console.log(JSON.stringify({result:'PASS',followingOrganism:12,
  followCamera:latest,cameraMessages:sent.filter(x=>x.type==='camera').length,
  cityAtlas:window.KosmosPlanetV14.size>0,terrainV15:true,pinchZoom:true,randomLife:true,
- timeWarp1000:true,timeWarp10000:true,mobileTurbo:true,biography:true,renderLoopContinuing:true},null,2));
+ timeWarp100000:true,timeWarp10000:true,mobileTurbo:true,biography:true,renderLoopContinuing:true},null,2));
