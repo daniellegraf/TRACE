@@ -132,8 +132,20 @@ function create(random){
     route:plan.route,capacity:spec.capacity,speed:spec.speed,energyConsumed:energyNeeded};
   }
   actor.vehicleId=null;
-  const foot=w.navigation?.route(from,to,'land',true);
-  if(!foot)return null; // No road vehicle or walkable route: do not deliver over an ocean.
+  let foot=w.navigation?.route(from,to,'land',true)||null;
+  if(!w.navigation&&w.terrain){
+   // Older isolated test worlds may lack the V16 navigator.
+   // Fallback still checks every quarter-cell; sea makes walking impossible.
+   const distance=Math.hypot(to.x-from.x,to.y-from.y),segments=Math.max(1,Math.ceil(distance*4));
+   let clear=true;
+   for(let i=0;i<=segments;i++){
+    const t=i/segments,x=from.x+(to.x-from.x)*t,y=from.y+(to.y-from.y)*t;
+    const ix=Math.floor(x),iy=Math.floor(y);
+    if(ix<0||ix>=W||iy<0||iy>=H||w.terrain[ix+iy*W]===0){clear=false;break}
+   }
+   if(clear)foot=[[from.x,from.y],[to.x,to.y]];
+  }
+  if(!foot)return null; // Never deliver over ocean without a valid boat/air route.
   return{vehicleId:null,mode:'walk',route:foot,capacity:requested,speed:1};
  }
  function finish(a,order,w,success){
