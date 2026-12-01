@@ -103,6 +103,9 @@ function create(seed=1){
   if(!isAlive(a)||legacy)return false;
   const removal=remove(a);
   if(removal?.swapped)world.agents[removal.swapped-1].livingSlot=removal.index;
+  world.trade?.abort(a,world);
+  world.emergence?.abort(a,world);
+  world.industry?.abort(a,world);
   a.alive=false;a.diedTick=world.step;a.deathCause=cause;
   a.tradeJobId=null;a.deliveryId=null;a.industryJobId=null;
   deaths++;causes[cause]=(causes[cause]||0)+1;
