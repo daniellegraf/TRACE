@@ -1152,6 +1152,8 @@ onmessage=event=>{
   postMessage({type:'organismDetail',id:m.id,agent:a?
     {id:a.id,gen:a.gen,clan:a.clan,parents:a.parents,lineage:a.lineage,
      alive:a.alive!==false,diedTick:a.diedTick??null,deathCause:a.deathCause??null,lifeSpan:a.lifeSpan,
+     maturity:a.maturity,age:a.age,speciesId:a.speciesId,
+     litterSize:a.litterSize||1,litterOrder:a.litterOrder||1,
      genome:a.g.bio,body:G7.phenotype(a.g.bio,a.maturity),memory:Array.from(a.memory),
      life:L14.inspect(a,agents,cities),
      brain:a.g.brain,fitness:a.fitness,learning:a.learning,agency:S9.citizen(a),
