@@ -218,6 +218,7 @@ function create(random,genetics,taxonomy){
   simplified.push([to.x,to.y]);
   return simplified;
  }
+ function roadLinks(){return roads;}
  function roadFor(city,w){
   if(!city)return null;
   const other=w.cities.filter(x=>x.id!==city.id&&x.clan===city.clan)
@@ -415,7 +416,7 @@ function create(random,genetics,taxonomy){
     maxDepth:taxonomyView.maxDepth,roots:taxonomyView.roots},
    inTransit:shipments.filter(s=>s.status==='transit').length,delivered,
    materialsMoved:totalCargo,cognitiveDecisions:decisions};}
- return{register,death,abort,agentTick,dispatch,complete,roadEffect,cityNear,inspect,inspectSpecies,
+ return{register,death,abort,roadLinks,agentTick,dispatch,complete,roadEffect,cityNear,inspect,inspectSpecies,
   inspectTaxon:id=>T12.inspect(id),snapshot,restore,view,diagnostics};
 }
 root.V11Emergence={create};
