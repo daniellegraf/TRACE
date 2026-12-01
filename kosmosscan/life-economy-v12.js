@@ -127,7 +127,23 @@ function create(random){
    if(!actor)continue;
    const amount=Math.min(2.4,available,Math.max(.5,3.8-(dest.stock?.[kind]||0)));
    if(amount<.65)continue;
-   const transport=w.mobility?w.mobility.assign(w,city,dest,actor,amount,kind):null;
+   let transport=w.mobility?w.mobility.assign(w,city,dest,actor,amount,kind):null;
+   if(!w.mobility&&w.terrain){
+    // Historical standalone economy simulations do not inject the mobility
+    // service; their walking deliveries must still respect the actual map.
+    const width=w.W||180,height=w.H||112;
+    const steps=Math.max(1,Math.ceil(Math.hypot(dest.x-city.x,dest.y-city.y)*4));
+    let clear=true;
+    for(let i=0;i<=steps;i++){
+     const t=i/steps,x=Math.floor(city.x+(dest.x-city.x)*t),
+      y=Math.floor(city.y+(dest.y-city.y)*t);
+     if(x<0||y<0||x>=width||y>=height||w.terrain[x+y*width]===0){
+      clear=false;break;
+     }
+    }
+    if(clear)transport={vehicleId:null,mode:'walk',
+     route:[[city.x,city.y],[dest.x,dest.y]],capacity:amount,speed:1};
+   }
    if(!transport)continue; // No magic walk across a water barrier.
    city.stock[kind]-=amount; // Physical inventory now belongs to the actual carrier.
    const order={id:++nextOrder,from:city.id,to:dest.id,kind,amount,
