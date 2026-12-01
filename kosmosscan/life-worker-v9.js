@@ -222,8 +222,15 @@ function budgetBirths(dt){
  // Asexual births create 1–3 offspring. All children join real generations.
  // Rate is target reproductive EVENTS/second, not fabricated population.
  const liveCount=D15.count();
- const pressure=liveCount>85000?clamp(85000/liveCount,.35,1):1;
- birthCredit+=Math.min(dt,450)*10.5*rateFactor*pressure/1000;
+ // Reproductive opportunities grow as settlements and family cohorts
+ // become established. A density soft-limit prevents unbounded mobile
+ // memory pressure without deleting any existing individual or inventing
+ // deaths. More genuine births than deaths remains possible beyond 100k.
+ const replacementMomentum=1+Math.min(1.05,
+  Math.sqrt(Math.max(0,liveCount-500)/10000)*.36);
+ const pressure=liveCount>115000?clamp(115000/liveCount,.40,1):1;
+ birthCredit+=Math.min(dt,450)*10.5*rateFactor*
+  pressure*replacementMomentum/1000;
  const attempts=Math.min(14,Math.floor(birthCredit));
  let attempted=0;
  for(let j=0;j<attempts;j++){
