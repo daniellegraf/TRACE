@@ -132,7 +132,9 @@ function create(random){
     route:plan.route,capacity:spec.capacity,speed:spec.speed,energyConsumed:energyNeeded};
   }
   actor.vehicleId=null;
-  return{vehicleId:null,mode:'walk',route:[[from.x,from.y],[to.x,to.y]],capacity:requested,speed:1};
+  const foot=w.navigation?.route(from,to,'land',true);
+  if(!foot)return null; // No road vehicle or walkable route: do not deliver over an ocean.
+  return{vehicleId:null,mode:'walk',route:foot,capacity:requested,speed:1};
  }
  function finish(a,order,w,success){
   const v=fleet.find(v=>v.id===order?.vehicleId);
