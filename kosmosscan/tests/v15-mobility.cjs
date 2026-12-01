@@ -15,7 +15,7 @@ const cities=[
    {id:12,kind:'transport'},{id:13,kind:'workshop'},
    {id:14,kind:'factory'},{id:15,kind:'power'}]},
  {id:2,name:'Eastgate',x:75,y:40,clan:0,
-  stock:{food:15,material:30},assets:[
+  stock:{food:15,material:30,energy:40},assets:[
    {id:22,kind:'transport'},{id:23,kind:'workshop'},
    {id:24,kind:'factory'},{id:25,kind:'power'}]}
 ];
