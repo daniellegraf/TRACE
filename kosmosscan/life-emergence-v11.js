@@ -122,6 +122,7 @@ function create(random,genetics,taxonomy){
   const destination=w.cities[job.to-1];
   if(!destination){job.status='failed';a.deliveryId=0;return false;}
   job.x=a.x;job.y=a.y;
+  a.navTarget={x:destination.x,y:destination.y};
   if(steering(a,destination,.55)<1.6){
    if(!destination.stock)destination.stock={material:0,food:0};
    destination.stock[job.kind]=(destination.stock[job.kind]||0)+job.amount;
@@ -194,6 +195,8 @@ function create(random,genetics,taxonomy){
     const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=W||ny>=H)continue;
     const j=nx+ny*W;if(visited[j])continue;
     const kind=w.terrain[j],wet=w.water[j];
+    if(kind===0)continue;
+    if(dx&&dy&&(w.terrain[x+dx+y*W]===0||w.terrain[x+(y+dy)*W]===0))continue;
     const crossing=kind===0?8.2:kind===3?2.45:kind===2?1.5:1;
     const slope=kind===3?1.18:1;
     const weight=mult*(crossing+slope*.12+(wet>.88?1.4:0));
@@ -202,14 +205,14 @@ function create(random,genetics,taxonomy){
     parent[j]=i;cost[j]=proposed;push(j,proposed+heuristic(nx,ny));
    }
   }
-  if(!visited[goal])return[[from.x,from.y],[to.x,to.y]];
+  if(!visited[goal])return null;
   const reverse=[],seen=new Set();let cur=goal;
   while(cur!==-1&&!seen.has(cur)&&reverse.length<25000){
    seen.add(cur);reverse.push([cur%W,(cur/W)|0]);
    if(cur===start)break;cur=parent[cur];
   }
   reverse.reverse();
-  if(reverse.length<2)return[[from.x,from.y],[to.x,to.y]];
+  if(reverse.length<2)return null;
   const simplified=[[from.x,from.y]];
   let lastDir=null;
   for(let i=1;i<reverse.length-1;i++){
@@ -240,6 +243,7 @@ function create(random,genetics,taxonomy){
   if(!end)return null;
   if(other&&roads.some(x=>(x.from===city.id&&x.to===other.id)||(x.from===other.id&&x.to===city.id)))return null;
   const polyline=routeBetween(city,end,w);
+  if(!polyline||polyline.length<2)return null;
   let length=0;for(let i=1;i<polyline.length;i++)
     length+=Math.hypot(polyline[i][0]-polyline[i-1][0],polyline[i][1]-polyline[i-1][1]);
   const road={id:++nextRoad,from:city.id,to:end.id||null,
@@ -324,11 +328,11 @@ function create(random,genetics,taxonomy){
    let carrier=null,score=Infinity;
    for(let k=0;k<32;k++){
     const candidate=w.agents[roster.length?roster[(R()*roster.length)|0]-1:(R()*w.agents.length)|0];
-    if(!candidate||candidate.alive===false||candidate.clan!==clan.id||candidate.deliveryId||candidate.tradeJobId||candidate.industryJobId||candidate.energy<.1)continue;
+    if(!candidate||candidate.alive===false||(candidate.lifeKind&&candidate.lifeKind!=='human')||candidate.clan!==clan.id||candidate.deliveryId||candidate.tradeJobId||candidate.industryJobId||candidate.energy<.1)continue;
     const d=distance(candidate,city);
     if(d<score){carrier=candidate;score=d;}
    }
-   if(!carrier)continue;
+   if(!carrier||(w.navigation&&!w.navigation.route(carrier,city,'land',true)))continue;
    const amount=+Math.min(5,needed-city.stock.material-incoming,clan.resources.material-0.25).toFixed(3);
    if(amount<1)continue;
    clan.resources.material-=amount;
