@@ -19,7 +19,7 @@ function create(random){
  let nextCompany=0,nextJob=0,rawHarvested=0,lumberProduced=0,
      fabricated=0,harvestJobsCompleted=0,workTasks=0;
  let forest=null,forestBaseline=0,stepLast=-1;
- const companyByKey=new Map();
+ const companyByKey=new Map(),assetsScanned=new Map();
  const boundedEvent=(event)=>{
   events.push(event);if(events.length>160)events.shift();
  };
@@ -34,7 +34,7 @@ function create(random){
    forest[i]=1.5+climate*1.5;forestBaseline+=forest[i];
   }
   companies.length=0;jobs.length=0;events.length=0;
-  companyByKey.clear();nextCompany=nextJob=0;
+  companyByKey.clear();assetsScanned.clear();nextCompany=nextJob=0;
   rawHarvested=lumberProduced=fabricated=harvestJobsCompleted=workTasks=0;
   stepLast=-1;
  }
@@ -45,7 +45,12 @@ function create(random){
  function register(world){
   for(const city of world.cities){
    if(!city.stock)city.stock={food:0,material:0};
-   for(const asset of city.assets||[]){
+   const assets=city.assets||[];
+   const last=assetsScanned.get(city.id)||0;
+   // Existing city assets are immutable and append-only. Check only newly
+   // built facilities instead of rescanning every structure every tick.
+   for(let i=last;i<assets.length;i++){
+    const asset=assets[i];
     const kind=companyKind(asset.kind);
     if(!kind)continue;
     const key=city.id+':'+asset.id;
@@ -64,6 +69,7 @@ function create(random){
      city:city.id,actor:founder,text:'Verksamhet #'+company.id+
       ' startade vid färdig '+asset.kind+' i '+city.name+'.'});
    }
+   assetsScanned.set(city.id,assets.length);
   }
  }
  function lookup(cityId,kind){
@@ -288,8 +294,11 @@ function create(random){
   rawHarvested=s.rawHarvested||0;lumberProduced=s.lumberProduced||0;
   fabricated=s.fabricated||0;harvestJobsCompleted=s.harvestJobsCompleted||0;
   workTasks=s.workTasks||0;stepLast=-1;
-  companyByKey.clear();
+  companyByKey.clear();assetsScanned.clear();
   for(const c of companies)companyByKey.set(c.cityId+':'+c.assetId,c.id);
+  // Rechecking existing assets once after a restore detects gaps in older
+  // snapshots without generating duplicate enterprises.
+  for(const city of world?.cities||[])assetsScanned.set(city.id,0);
  }
  return{setup,step,agentTick,onTrade,forCity,view,snapshot,restore};
 }
