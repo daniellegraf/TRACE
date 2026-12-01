@@ -53,7 +53,7 @@ function create(random,genetics,taxonomy){
  }
  function death(a,step){
   const speciesRecord=speciesByID(a?.speciesId);
-  if(!speciesRecord)return;
+  if(!speciesRecord)return false;
   speciesRecord.size=Math.max(0,(speciesRecord.size||0)-1);
   T12.death(a);
   if(speciesRecord.size===0){
@@ -61,7 +61,9 @@ function create(random,genetics,taxonomy){
    history.push({step,type:'extinction',actor:a.id,id:speciesRecord.id,
     text:'Biologisk släktlinje #'+speciesRecord.id+' saknar nu levande individer.'});
    if(history.length>300)history.shift();
+   return true;
   }
+  return false;
  }
  function selectGoal(a,w){
   const c=a.cognition;if(!c)return;
