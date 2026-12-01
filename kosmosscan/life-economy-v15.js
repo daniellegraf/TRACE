@@ -81,7 +81,8 @@ function create(random){
   const n=world.agents.length;
   for(let i=0;i<45;i++){
    const a=world.agents[(R()*n)|0];
-   if(!a||a.alive===false||a.clan!==city.clan||a.age<14||
+   if(!a||a.alive===false||(a.lifeKind&&a.lifeKind!=='human')||
+     a.clan!==city.clan||a.age<14||
      a.deliveryId||a.tradeJobId||a.industryJobId)continue;
    if(distance(a,city)>35)continue;
    return a;
@@ -119,7 +120,15 @@ function create(random){
    jobs.splice(0,jobs.length,...active,...jobs.filter(j=>j.status==='complete').slice(-80));
   }
  }
- function walkToward(a,x,y){
+ function walkToward(a,x,y,world){
+  // In the actual universe movement is owned by V16 terrain navigation.
+  // This module must only issue an intention, never independently move x/y.
+  if(world?.navigation){
+   const dist=Math.hypot(x-a.x,y-a.y);
+   if(dist<1.6)return true;
+   a.navTarget={x,y};
+   return false;
+  }
   let dx=x-a.x,dy=y-a.y;
   // Periodic world coordinates remain valid for individual navigation.
   if(dx>W/2)dx-=W;
@@ -132,8 +141,9 @@ function create(random){
   const turn=Math.atan2(Math.sin(target-a.angle),Math.cos(target-a.angle));
   a.angle+=turn*.72;
   const speed=clamp((a.body?.motor||.45)*.38,.14,.8);
-  a.x=mod(a.x+Math.cos(a.angle)*speed,W);
-  a.y=mod(a.y+Math.sin(a.angle)*speed,H);
+  const nx=mod(a.x+Math.cos(a.angle)*speed,W);
+  const ny=mod(a.y+Math.sin(a.angle)*speed,H);
+  if(!world?.terrain||world.terrain[pos(nx,ny)]!==0){a.x=nx;a.y=ny;}
   return false;
  }
  function agentTick(a,world){
@@ -144,7 +154,7 @@ function create(random){
   }
   const city=world.cities[job.cityId-1];
   if(!city){job.status='cancelled';a.industryJobId=null;return;}
-  if(job.status==='toForest'&&walkToward(a,job.x,job.y)){
+  if(job.status==='toForest'&&walkToward(a,job.x,job.y,world)){
    const current=forest[job.forestCell]||0;
    const taken=Math.min(current,.20+(a.body?.processing||0)*.06);
    if(taken<=.005){job.status='cancelled';a.industryJobId=null;return;}
@@ -153,7 +163,7 @@ function create(random){
    world.life?.record(a,'forestry',world.step,
     'Harvested '+taken.toFixed(2)+' wood from forest cell '+job.forestCell,
     {companyId:job.companyId,forestCell:job.forestCell,quantity:taken},2);
-  }else if(job.status==='toMill'&&walkToward(a,city.x,city.y)){
+  }else if(job.status==='toMill'&&walkToward(a,city.x,city.y,world)){
    city.stock.wood=(city.stock.wood||0)+job.wood;
    job.delivered=job.wood;job.wood=0;job.finished=world.step;
    job.status='complete';a.industryJobId=null;harvestJobsCompleted++;
