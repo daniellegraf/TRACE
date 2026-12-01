@@ -11,10 +11,10 @@ const mod=(n,m)=>(n%m+m)%m;
 const mix=(a,b,t)=>a+(b-a)*t;
 const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
 const PALETTE=[
- [27,68,85],  // sea: deep teal/blue
- [42,89,61],  // forest: substantial dark green
- [122,143,89],// meadow: warm sunlit grass
- [137,126,104]// highlands: slate and ochre
+ [24,57,85],  // sea: distinctly blue, never confused with forest
+ [39,88,59],  // forest: deep green canopy
+ [144,155,96],// meadow: readable warm sunlit grass
+ [142,128,107]// highlands: slate/ochre
 ];
 function mix3(a,b,t){return[mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t)]}
 function h2(ix,iy,seed,px=0,py=0){
@@ -55,7 +55,9 @@ function sample(world,seed,wx,wy,lod=6){
  // Recede and erode the existing shorelines WITHOUT changing water cells.
  // Soft classification is based exclusively on real near-neighbor sea cells.
  const coastField=b[0]+(macro-.5)*.11+(erosion-.5)*.07;
- const sea=smooth((coastField-.39)/.22);
+ // A steep coastline is easier to distinguish at x1. The underlying cells
+ // remain authoritative; this changes *only* visual anti-aliasing.
+ const sea=smooth((coastField-.46)/.09);
  const landWeight=Math.max(.001,b[1]+b[2]+b[3]);
  const forest=b[1]/landWeight,grass=b[2]/landWeight,stone=b[3]/landWeight;
  const land=mix3(mix3(PALETTE[2],PALETTE[1],forest/(forest+grass+.001)),
@@ -65,8 +67,10 @@ function sample(world,seed,wx,wy,lod=6){
   (lod>=20?(high-.5)*6:0);
  const ridge=Math.abs(erosion-.5)*2;
  light+=stone*(ridge*15-8)+Math.max(0,f.temp-.69)*7;
- const waterShallow=clamp((coastField-.32)*3.1,0,1);
- const oceanColor=[22+waterShallow*30,62+waterShallow*43,82+waterShallow*35];
+ // Lower sea-cell density near coasts = shallower water. Deep ocean must
+ // actually look darker, not brighter than coastal shallows.
+ const waterShallow=1-smooth((coastField-.52)/.36);
+ const oceanColor=[19+waterShallow*27,52+waterShallow*51,81+waterShallow*53];
  const ripple=(noise(x*8,y*8,seed+93,W*8,H*8)-.5)*7;
  let c=mix3(land,oceanColor,sea);
  let r=c[0]+light+tShift*.35+humid*.20;
@@ -75,8 +79,9 @@ function sample(world,seed,wx,wy,lod=6){
  if(sea>.1){
   r+=ripple*sea;g+=(ripple+2)*sea;bl+=(ripple+3)*sea;
   // Water's real shallow-water edge is visible without a glowing overlay.
-  const shore=Math.max(0,1-Math.abs(coastField-.5)/.105);
-  r+=shore*24*sea;g+=shore*20*sea;bl+=shore*16*sea;
+  const shore=Math.max(0,1-Math.abs(coastField-.5)/.045);
+  // Thin wet-sand / surf boundary, not a wide foggy halo.
+  r+=shore*(7+11*(1-sea));g+=shore*(12+6*(1-sea));bl+=shore*9;
  }
  if(lod>=18&&sea<.52&&stone>.31){
   const fracture=noise(x*13,y*7,seed+79,W*13,H*7);
