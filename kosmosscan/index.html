@@ -126,7 +126,24 @@
  Rovdjur överför energi från bytesdjur; producenter använder ljus.
  Ingen art är förutbestämd att bli dominant eller människolik.</div></div></div>
  </section>
- <section class="pane" data-pane="economy"><div class="section-head"><div><h2>VERKLIGA RESURSFLÖDEN</h2><p>Alla transporter avser identifierade aktörer och faktiska laster</p></div></div><div class="metric-row"><article><span>TRANSPORTER I GÅNG</span><strong id="eTransit">—</strong></article><article><span>SLUTFÖRDA LEVERANSER</span><strong id="eDeliveries">—</strong></article><article><span>FRAKTAT MATERIAL</span><strong id="eMaterials">—</strong></article><article><span>BYGGDA FÖRBINDELSER</span><strong id="eRoads">—</strong></article></div><div id="economyBody" class="feed"></div></section>
+ <section class="pane" data-pane="economy">
+ <div class="section-head"><div><h2>PRODUKTION, FÖRETAG OCH VERKLIG HANDEL</h2><p>Skogsråvara → sågverk → träprodukter → frakt → byggmaterial. Företag grundas vid verkliga färdiga byggnader.</p></div></div>
+ <div class="metric-row">
+  <article><span>AKTIVA FÖRETAG</span><strong id="eCompanies">—</strong><small>Byggnadsanknutna verksamheter</small></article>
+  <article><span>SKÖRDAD SKOGSRÅVARA</span><strong id="eForest">—</strong><small>Avverkad faktisk biomassa</small></article>
+  <article><span>TILLVERKADE TRÄPRODUKTER</span><strong id="eLumber">—</strong><small>Skapat av insamlat trä</small></article>
+  <article><span>TRÄBASERAT BYGGMATERIAL</span><strong id="eFabricated">—</strong><small>Efter bearbetningsförluster</small></article>
+  <article><span>TRANSPORTER I GÅNG</span><strong id="eTransit">—</strong></article>
+  <article><span>SLUTFÖRDA LEVERANSER</span><strong id="eDeliveries">—</strong></article>
+  <article><span>FRAKTAT MATERIAL</span><strong id="eMaterials">—</strong></article>
+  <article><span>BYGGDA FÖRBINDELSER</span><strong id="eRoads">—</strong></article>
+ </div>
+ <div class="below-grid">
+  <div><h2>FAKTISKA FÖRETAG</h2><div id="companyBody" class="company-grid"></div></div>
+  <div><h2>PRODUKTION OCH VARUFLÖDEN</h2><div id="industryFeed" class="feed"></div></div>
+ </div>
+ <h2>LEVERANSER OCH TRANSAKTIONER</h2><div id="economyBody" class="feed"></div>
+ </section>
  <section class="pane" data-pane="history"><div class="section-head"><div><h2>VÄRLDENS HISTORIA</h2><p>Spårbara biologiska och samhälleliga händelser</p></div></div><div id="historyFeed" class="feed"></div></section>
 </main>
 <aside id="inspector" class="inspector hidden" aria-live="polite">
@@ -137,5 +154,5 @@
 <script src="./v13-art.js" defer></script>
 <script src="./v15-terrain.js?rev=14-1-visual" defer></script>
 <script src="./v14-planet.js?rev=14-1-visual" defer></script>
-<script src="./v12-world.js?rev=14-4-turbo" defer></script>
+<script src="./v12-world.js?rev=15-1-industries" defer></script>
 </body></html>
