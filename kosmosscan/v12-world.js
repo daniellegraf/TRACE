@@ -6,7 +6,8 @@
 const $=id=>document.getElementById(id);
 const canvas=$('worldCanvas'),stage=$('stage'),ctx=canvas.getContext('2d',{alpha:false});
 const W=180,H=112,clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),fmt=n=>Math.round(Number(n)||0).toLocaleString('sv-SE');
-const palette={dwelling:'#d6bb93',farm:'#90a66b',workshop:'#c6a37a',academy:'#b7d2be',power:'#caaf87',observatory:'#afc8c0',exchange:'#e3c18d',archive:'#a3c0ae',clinic:'#b8d1b3',council:'#c9b39a',transport:'#b9ab91',factory:'#c9a58c',shipyard:'#c4b197',commons:'#9cba86',communication:'#bac1ab'};
+const palette={dwelling:'#d6bb93',midrise:'#9abfc2',highrise:'#a4c9d1',
+ shop:'#e0bd88',mall:'#d9c293',farm:'#90a66b',workshop:'#c6a37a',academy:'#b7d2be',power:'#caaf87',observatory:'#afc8c0',exchange:'#e3c18d',archive:'#a3c0ae',clinic:'#b8d1b3',council:'#c9b39a',transport:'#b9ab91',factory:'#c9a58c',shipyard:'#c4b197',commons:'#9cba86',communication:'#bac1ab'};
 const colors=['#325b53','#577c5c','#9c9b69','#746e52','#8a987e','#688f94'];
 let worker=null,frame=null,geography=null,terrainCanvas=null,terrainLOD=null,paused=false,timeScale=1,seed=119073,active=false;
 let selectedCity=null,selectedAgent=null,followAgentId=0,detail=null,worldZoom=1;
