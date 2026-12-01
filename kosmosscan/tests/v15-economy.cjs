@@ -59,7 +59,7 @@ function engine(seed){
 const A=engine(14933),B=engine(14933);
 const a=A.E15.view(A.world),b=B.E15.view(B.world),ship=A.E12.view(A.world);
 assert.equal(a.companies,2,'Only two constructed production assets create companies');
-assert.deepEqual(a.companyOverview.map(x=>[x.kind,x.founder]),
+assert.deepEqual(JSON.parse(JSON.stringify(a.companyOverview.map(x=>[x.kind,x.founder]))),
  [['sawmill',1],['fabrication',2]],'Firm founder IDs refer to real builders');
 assert(a.harvested>5,'Identified workers collected physical forest biomass');
 assert(a.forestRemaining<A.initial,'Finite forest resources were consumed');
@@ -83,9 +83,9 @@ assert(A.records.every(e=>A.world.agents[e.actor-1]?.id===e.actor),
 for(const c of A.world.cities)
  for(const [k,v] of Object.entries(c.stock))
   assert(v>=-1e-8,'No negative inventory for '+k);
-assert.deepEqual(a.companyOverview.map(x=>x.sold),b.companyOverview.map(x=>x.sold),
+assert.equal(JSON.stringify(a.companyOverview.map(x=>x.sold)),JSON.stringify(b.companyOverview.map(x=>x.sold)),
  'Same seeded decisions give identical completed sales');
-assert.deepEqual(A.E12.view(A.world).transactions,B.E12.view(B.world).transactions,
+assert.equal(JSON.stringify(A.E12.view(A.world).transactions),JSON.stringify(B.E12.view(B.world).transactions),
  'Seeded economies produce identical deliveries and pricing');
 const saved=A.E15.snapshot();
 const next=A.E15.view(A.world);
