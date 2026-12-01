@@ -390,7 +390,7 @@ function individualTick(a){
   maxBrain=Math.max(maxBrain,a.g.brain.length);
  }
  if(a.age%70===0&&rand()<.11){a.role=(a.role+1+((rand()*4)|0))%5;}
- D15.tick(a,{agents,clans,cities,step,life:L14,emergence:E11});
+ D15.tick(a,{agents,clans,cities,step,life:L14,emergence:E11,trade:E12,industry:E15});
 }
 function stepIndividuals(){
  if(!cycle)cycleStart();
@@ -903,7 +903,7 @@ function restoreSnapshot(s){
  inventions=s.inventions;milestones=s.milestones;flights=s.flights;ancestry=s.ancestry;
  nutrition=s.nutrition;signal=s.signal;terrain=s.terrain;
  temperature=s.temperature;water=s.water;sunlight=s.sunlight;
- occupancy=s.occupancy;nextAgent=s.nextAgent;cycle=s.cycle;
+ occupancy=s.occupancy;nextAgent=s.nextAgent;cycle=s.cycle?.ids?s.cycle:null;
  birthCredit=s.birthCredit;rate=s.rate;rateBorn=s.rateBorn;
  rateFactor=s.rateFactor;biologyFactor=s.biologyFactor;socialSpeed=s.socialSpeed;
  cultureEnabled=s.cultureEnabled;mutationEnabled=s.mutationEnabled;
