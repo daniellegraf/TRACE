@@ -25,7 +25,9 @@ function create(random,genetics,taxonomy){
    // A single new appendage is variation, not a new biological species.
    if(ancestral&&(a.gen<7||G.distance(genome,ancestral.reference)<.72))matched=ancestral;
   }
-  if(!matched&&species.length){
+  // Catalog entries are independent seeded lineages with real founder IDs;
+   // never merge two deliberately distinct ecological species by proximity.
+   if(!matched&&!a.catalogSpeciesId&&species.length){
    let best=.46;
    const start=Math.max(0,species.length-80);
    for(let j=start;j<species.length;j++){
@@ -35,7 +37,8 @@ function create(random,genetics,taxonomy){
   }
   if(!matched){
    const s={id:species.length+1,parent:parent?.speciesId||null,founder:a.id,created:step,
-    reference:cloneGenome(genome),originClan:a.clan,kind:'divergent lineage',
+    reference:cloneGenome(genome),originClan:a.clan,kind:a.catalogSpeciesId?'seeded ecological species':'divergent lineage',
+     label:a.speciesLabel||null,catalogSpeciesId:a.catalogSpeciesId||null,
     signatures:[phen.segments,phen.eyes,phen.appendages,genome.bilateral?1:0],
     size:0,descendants:0};
    species.push(s);matched=s;
