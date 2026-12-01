@@ -523,7 +523,12 @@ function drawTraffic(){
   const city=lookup.get(a.to),s=clamp(3+view.zoom*.82,4,17);
   const heading=city?Math.atan2(city.y-a.y,city.x-a.x):0;
   ctx.save();ctx.translate(p.x,p.y);ctx.rotate(heading);
-  drawVehicleGlyph(a.mode||'walk',s);ctx.restore();
+  // A boat is only drawn on actual sea; its crew walks to and from ports.
+  const ix=Math.floor(a.x),iy=Math.floor(a.y);
+  const onSea=geography?.terrain&&ix>=0&&ix<W&&iy>=0&&iy<H&&
+   geography.terrain[ix+iy*W]===0;
+  const mode=a.mode==='boat'&&!onSea?'walk':a.mode||'walk';
+  drawVehicleGlyph(mode,s);ctx.restore();
  }
 }
 function drawDensity(){
