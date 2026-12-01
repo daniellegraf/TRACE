@@ -10,7 +10,9 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const hash=n=>{let v=(n|0)>>>0;v=Math.imul(v^(v>>>16),0x7feb352d);v=Math.imul(v^(v>>>15),0x846ca68b);return(v^(v>>>16))>>>0;};
 const hue=(h,s=36,l=51)=>'hsl('+Math.round(h)+','+s+'%,'+l+'%)';
 const TYPES={
- dwelling:{h:32,s:29,l:59},farm:{h:91,s:37,l:49},workshop:{h:37,s:33,l:51},
+ dwelling:{h:32,s:29,l:59},midrise:{h:168,s:18,l:58},highrise:{h:192,s:20,l:57},
+ shop:{h:41,s:43,l:66},mall:{h:43,s:32,l:59},
+ farm:{h:91,s:37,l:49},workshop:{h:37,s:33,l:51},
  academy:{h:174,s:26,l:59},power:{h:33,s:52,l:56},observatory:{h:184,s:30,l:63},
  exchange:{h:39,s:46,l:64},archive:{h:175,s:19,l:55},clinic:{h:128,s:22,l:64},
  council:{h:35,s:32,l:61},transport:{h:42,s:19,l:45},factory:{h:27,s:36,l:44},
@@ -55,9 +57,15 @@ function building(ctx,city,asset,p,scale){
  const kind=asset.kind||'dwelling',t=TYPES[kind]||TYPES.dwelling;
  const architecture=asset.architecture||{},base=hash((asset.id||1)*1327+(city.style||0)*8191);
  const r=clamp(scale,3,33),sizeVariant=.82+((base>>>7)%80)/170;
- const w=r*sizeVariant*(kind==='factory'||kind==='academy'?1.45:1.04);
- const depth=r*(kind==='exchange'||kind==='shipyard'?1.18:.78);
- const stories=kind==='observatory'||kind==='communication'?2.9:
+ const w=r*sizeVariant*(kind==='mall'?2.50:kind==='shop'?1.45:
+  kind==='factory'||kind==='academy'?1.45:kind==='highrise'?1.38:1.04);
+ const depth=r*(kind==='exchange'||kind==='shipyard'||kind==='mall'?1.18:.78);
+ const floors=clamp(asset.floors||architecture.floors||1,1,55);
+ const stories=kind==='highrise'?Math.min(11,2+floors*.18):
+  kind==='midrise'?Math.min(4.5,1.3+floors*.36):
+  kind==='mall'?1.55:
+  kind==='shop'?1.15:
+  kind==='observatory'||kind==='communication'?2.9:
   kind==='power'||kind==='factory'?1.85:kind==='council'||kind==='academy'?1.46:1.0;
  const h=r*stories*(.52+((base>>>15)%60)/190);
  const biologicalStyle=architecture.radial?1:architecture.aquatic?3:
@@ -105,7 +113,8 @@ function building(ctx,city,asset,p,scale){
   hue(mainHue,t.s,t.l-23),hue(mainHue,18,33));
  poly(ctx,[[-w*.51,-h],[w*.07,depth*.38-h],[w*.62,-depth*.02-h],[w*.02,-depth*.4-h]],
   hue(mainHue,t.s,t.l+7),hue(mainHue,20,78));
- const roofStyle=kind==='observatory'?1:kind==='factory'?4:
+ const roofStyle=kind==='highrise'||kind==='midrise'||kind==='mall'?4:
+  kind==='observatory'?1:kind==='factory'?4:
   kind==='exchange'?3:biologicalStyle;
  strokeRoof(ctx,w,depth*.92,h,roofStyle,mainHue);
  // Carved modules physically depend on the constructed blueprint.
@@ -119,6 +128,45 @@ function building(ctx,city,asset,p,scale){
    ctx.fillStyle=kind==='power'?'#e1ba65':'#233c3c';
    ctx.fillRect(xx,-h*.46,w*.12,clamp(r*.20,1.3,6));
    line(ctx,xx,-h*.46,xx+w*.12,-h*.46,'#ebd9af',.65);
+  }
+ }
+ if(kind==='highrise'||kind==='midrise'){
+  // Actual floor count controls visible vertical subdivision. Every window
+  // row represents a persistent constructed building level, not a population dot.
+  const count=Math.max(2,Math.floor(floors));
+  const shown=Math.min(34,count),dy=h/(shown+.45);
+  for(let f=0;f<shown;f++){
+   const yy=-dy*(f+.65);
+   line(ctx,-w*.46,yy,w*.48,yy+depth*.15,'#2d4a50',clamp(.65,r*.055,.65,1.8));
+   for(let j=0;j<3;j++){
+    const xx=-w*.36+j*w*.14,ww=Math.max(.85,w*.073);
+    ctx.fillStyle=f%3===0?'#ead9aa':'#70999a';
+    ctx.fillRect(xx,yy-dy*.54,ww,Math.max(.7,dy*.36));
+   }
+   for(let j=0;j<2;j++){
+    ctx.fillStyle=(j+f)%3===0?'#e4d7a7':'#6f9597';
+    ctx.fillRect(w*(.12+j*.18),yy+depth*.13-dy*.45,
+     Math.max(.85,w*.093),Math.max(.7,dy*.33));
+   }
+  }
+  ctx.strokeStyle='#c8e1d7';ctx.lineWidth=1;
+  ctx.strokeRect(-w*.54,-h,w*.56,h);
+  if(kind==='highrise'){
+   ctx.fillStyle='#455f65';ctx.fillRect(-w*.11,-h-depth*.38,w*.31,depth*.23);
+   ctx.strokeStyle='#d2e7db';ctx.strokeRect(-w*.11,-h-depth*.38,w*.31,depth*.23);
+  }
+ }
+ if(kind==='shop'||kind==='mall'){
+  // Retail frontage can only exist for a completed market business.
+  const units=kind==='mall'?5:2;
+  for(let k=0;k<units;k++){
+   const sx=-w*.39+k*w*.76/units,sw=w*.63/units;
+   ctx.fillStyle=k%2?'#9a654f':'#e2af77';
+   ctx.fillRect(sx,-h*.54,sw,h*.15);
+   ctx.fillStyle='#344d4a';
+   ctx.fillRect(sx,-h*.39,sw,h*.31);
+   ctx.fillStyle='#b9d1c2';
+   ctx.fillRect(sx+sw*.12,-h*.35,sw*.48,h*.20);
   }
  }
  if(kind==='factory'||kind==='workshop'){
