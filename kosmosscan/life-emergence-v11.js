@@ -15,7 +15,8 @@ function create(random,genetics,taxonomy){
   a.episodes.push({step,kind,...info});
  };
  const cloneGenome=g=>({development:(g.development||[]).map(n=>({...n})),regulators:[...(g.regulators||[])],
-  pigment:g.pigment,saturation:g.saturation,bilateral:g.bilateral,metabolicTradeoff:g.metabolicTradeoff});
+  pigment:g.pigment,saturation:g.saturation,bilateral:g.bilateral,metabolicTradeoff:g.metabolicTradeoff,
+  anatomy:{...(g.anatomy||{})}});
  function register(a,parent,step){
   const genome=a.g.bio,phen=G.phenotype(genome,a.maturity);
   let matched=null;
