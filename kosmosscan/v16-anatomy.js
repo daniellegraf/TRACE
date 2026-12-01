@@ -62,6 +62,11 @@ function foliage(ctx,stemX,stemY,length,h,color,n){
  }
 }
 function form(data){
+ if(data.lifeKind==='human')return 'biped';
+ if(data.lifeKind==='cow')return 'herbivore';
+ if(data.lifeKind==='fish')return 'fish';
+ if(data.lifeKind==='bird')return 'bird';
+ if(data.lifeKind==='plant')return 'flora';
  const m=data.morphology||data.body?.functions||{};
  const kind=data.locomotion||data.body?.locomotion||'walker';
  const limbs=Number(data.limbs||data.appendages||data.body?.appendages||0);
@@ -95,7 +100,7 @@ function form(data){
 function traits(data){
  const m=data.morphology||data.body?.functions||{};
  const h=hash((data.speciesId||data.id||1)*1933);
- return{type:form(data),key:h,skin:choices.skin[h%choices.skin.length],
+ return{type:form(data),isHuman:data.lifeKind==='human',key:h,skin:choices.skin[h%choices.skin.length],
   fur:choices.fur[(h>>>3)%choices.fur.length],
   feather:choices.feathers[(h>>>8)%choices.feathers.length],
   scale:choices.scales[(h>>>13)%choices.scales.length],
@@ -128,6 +133,20 @@ function drawBiped(ctx,t){
  ellipse(ctx,167,244,16,6,hair,'#303a39',1.3);
  silk(ctx,x,144,36,47,skin,'#f1ddc2');
  silk(ctx,x,183,27,17,skin,'#ebc8aa');
+ if(t.isHuman){
+  // Readable everyday clothing: shoes, trousers, tunic and short sleeves.
+  const jacket=hs(t.pigment,34,41),fabric=hs(t.pigment+25,20,27);
+  bone(ctx,[[110,174],[104,207],[98,236]],14,fabric);
+  bone(ctx,[[144,174],[154,207],[163,236]],14,fabric);
+  path(ctx,[[104,110],[126,119],[151,110],[156,160],[143,177],
+   [111,177],[99,157]],jacket,'#354644',2);
+  path(ctx,[[110,110],[99,115],[86,150],[99,159],[113,129]],
+   jacket,'#354644',1.7);
+  path(ctx,[[148,111],[158,116],[170,149],[158,158],[146,129]],
+   jacket,'#354644',1.7);
+  path(ctx,[[111,177],[145,177],[147,192],[130,194],[110,192]],
+   fabric,'#354644',1.1);
+ }
  bone(ctx,[[105,120],[87,151],[80+stance,184]],armW,skin,'#f1ddc6');
  bone(ctx,[[150,120],[171,154],[179-stance,183]],armW,skin,'#f1ddc6');
  for(const xx of [79+stance,179-stance]){
