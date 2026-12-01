@@ -1117,7 +1117,7 @@ onmessage=event=>{
   postMessage({type:'following',id:followedOrganism});
  }else if(m.type==='camera'){
   const v=m.view||{};
-  camera={x:clamp(+v.x||0,0,W),y:clamp(+v.y||0,0,H),zoom:clamp(+v.zoom||4,1,14)};
+  camera={x:clamp(+v.x||0,0,W),y:clamp(+v.y||0,0,H),zoom:clamp(+v.zoom||4,1,18)};
   // Do not block on a synchronous full worker render for every camera event.
  }else if(m.type==='watchCity'){
   selectedSociety=+m.id||0;
