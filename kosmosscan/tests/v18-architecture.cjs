@@ -24,7 +24,7 @@ for(const kind of types){
 const distinct=new Set(Array.from({length:80},(_,i)=>
  A.select('dwelling',{style:i%8},{id:i+1},()=>((i*37)%101)/101).archetype));
 assert(distinct.size>=8,'Small residential buildings actually vary in form');
-function scenario(initialStock,seed){
+function scenario(initialStock,seed,biome=1){
  let built=0;
  const R=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
  const society=scope.self.V9Society.create(R),W=180,H=112;
@@ -40,7 +40,7 @@ function scenario(initialStock,seed){
   g:{bio:{brainGrowth:.7,plasticity:.7},brain:[[0],[0]],
    empathy:.8,inventiveness:.8,curiosity:.6}}));
  const world={agents,clans:[clan],cities:[city],step:150,
-  terrain:new Uint8Array(W*H).fill(1),nutrition:new Float32Array(W*H).fill(.8),
+  terrain:new Uint8Array(W*H).fill(biome),nutrition:new Float32Array(W*H).fill(.8),
   water:new Float32Array(W*H).fill(.5),
   pos:(x,y)=>((Math.floor(y)+H)%H)*W+(Math.floor(x)+W)%W,
   citizenIds:agents.map(x=>x.id),addEvent:()=>{},buildings:()=>{built++},
@@ -73,6 +73,8 @@ assert(Math.abs(500-supplied.city.stock.material-materials)<.01,
 const snapshot=JSON.parse(JSON.stringify(supplied.city));
 assert(snapshot.assets.every(a=>a.archetypeId&&a.architecture.roofStyle!==undefined),
  'Arch styles remain serializable across save/restore');
+const flooded=scenario(500,49119,0);
+assert.equal(flooded.built,0,'A terrestrial city cannot invent buildable plots on open ocean');
 const unfunded=scenario(0,49119);
 assert.equal(unfunded.built,0,'No local materials means no invented finished buildings');
 const worker=fs.readFileSync(path.join(root,'life-worker-v9.js'),'utf8');
