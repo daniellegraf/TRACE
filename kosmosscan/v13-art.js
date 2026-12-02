@@ -168,6 +168,27 @@ function building(ctx,city,asset,p,scale){
    for(const x of [-.35,-.1,.16,.41])
     line(ctx,w*x,depth*.30,w*x,depth*.30+r*.34,'#75664b',Math.max(1,r*.07));
   }
+  // Material-specific facades have visibly different geometry without any
+  // fabricated floors, residents or functional facilities.
+  if(architecture.facadeMaterial==='masonry'){
+   for(let j=0;j<4;j++){
+    const yy=-h*(.20+j*.17);
+    line(ctx,-w*.49,yy,w*.07,yy+depth*.18,'#e6d9bb',.7);
+    for(let i=0;i<3;i++)line(ctx,-w*.40+i*w*.14,yy,
+      -w*.40+i*w*.14,yy+h*.035,'#e6d9bb',.7);
+   }
+  }else if(architecture.facadeMaterial==='timber'){
+   for(let i=0;i<7;i++){
+    const x=-w*.49+i*w*.075;
+    line(ctx,x,-h*.9,x,-h*.1,'#b88d65',Math.max(.7,r*.045));
+   }
+  }else if(architecture.facadeMaterial==='glazed'){
+   for(let i=0;i<4;i++)for(let j=0;j<4;j++){
+    const x=-w*.42+i*w*.11,y=-h*.85+j*h*.18;
+    ctx.fillStyle=(i+j)%3?'#8cb8c0':'#bcdde0';
+    ctx.fillRect(x,y,Math.max(1,w*.083),Math.max(1,h*.095));
+   }
+  }
   // Carved modules physically depend on the constructed blueprint.
  const n=asset.modules?.length||3,details=Math.max(2,Math.min(6,n));
  for(let k=0;k<details;k++){
