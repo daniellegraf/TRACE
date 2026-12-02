@@ -437,6 +437,11 @@ function create(random){
    city.level=Math.max(1,1+Math.floor(Math.log2(1+city.assets.length/4)));
    if(city.level>oldLevel&&worldCanLog(w))w.addEvent('city',city.name+' har utvecklat nya funktioner: nivå '+city.level,c.id);
    constructed++;w.buildings();
+    // Ledger survives pruning detailed project records; the completed asset
+    // retains its exact workforce, materials and construction-phase history.
+    city.constructionLedger??={completed:0,spent:0};
+    city.constructionLedger.completed++;
+    city.constructionLedger.spent+=project.spent;
    project.outcome=output;
    const contributors=project.contributions.sort((a,b)=>b.work-a.work).slice(0,4).map(q=>q.name).join(', ');
    log(w,'completed',a,city,project.title+' färdigställdes av '+project.workers.length+
