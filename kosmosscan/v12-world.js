@@ -377,7 +377,29 @@ function drawCity(city){
   const k=clamp(5+view.zoom*1.2,5,13);
   ctx.save();ctx.strokeStyle='#edcf92';ctx.lineWidth=1.6;ctx.setLineDash([3,3]);
   ctx.strokeRect(p.x-k/2,p.y-k/2,k,k);ctx.setLineDash([]);
-  ctx.fillStyle='#c7b073';ctx.fillRect(p.x-k/2,p.y+k*.65,k*(item.progress||0),2.5);
+  const progress=clamp(item.progress||0,0,1);
+   // Foundations, structural frames and installations are drawn ONLY from
+   // the actual project labor progression; never as finished city assets.
+   if(progress>=.18){
+    ctx.fillStyle='#d2c19a55';ctx.fillRect(p.x-k*.43,p.y-k*.27,k*.86,k*.30);
+   }
+   if(progress>=.38){
+    ctx.strokeStyle='#d6b77c';ctx.lineWidth=1.2;
+    const rise=k*.60*clamp((progress-.32)/.43,0,1);
+    for(const x of [p.x-k*.38,p.x,p.x+k*.38]){
+     ctx.beginPath();ctx.moveTo(x,p.y+k*.18);
+     ctx.lineTo(x,p.y+k*.18-rise);ctx.stroke();
+    }
+   }
+   if(progress>=.76){
+    ctx.strokeStyle='#d5dfbf';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(p.x-k*.38,p.y-k*.40);
+    ctx.lineTo(p.x+k*.38,p.y-k*.40);ctx.stroke();
+   }
+   if(item.stallReason&&view.zoom>4.5){
+    ctx.fillStyle='#d99b87';ctx.fillRect(p.x-k*.5,p.y-k*.55,k,2);
+   }
+   ctx.fillStyle='#c7b073';ctx.fillRect(p.x-k/2,p.y+k*.65,k*progress,2.5);
   ctx.restore();
  }
  if(show.labels&&count>0&&view.zoom>2.4)
