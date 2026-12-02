@@ -345,9 +345,10 @@ function create(random){
     const newStage=Math.min(BUILD_STAGES.length-1,
      Math.floor((project.work/Math.max(.01,project.required))*BUILD_STAGES.length));
     if(newStage>(project.stageIndex||0)){
-     project.stageIndex=newStage;project.stage=BUILD_STAGES[newStage];
      project.stageHistory??=[];
-     project.stageHistory.push({stage:project.stage,step:w.step});
+     for(let stage=(project.stageIndex||0)+1;stage<=newStage;stage++)
+      project.stageHistory.push({stage:BUILD_STAGES[stage],step:w.step});
+     project.stageIndex=newStage;project.stage=BUILD_STAGES[newStage];
     }
    }
   a.energy=Math.max(.01,(a.energy||.8)-.0003*completedWork);
