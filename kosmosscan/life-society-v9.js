@@ -41,7 +41,8 @@ function create(random){
   observatory:'research',communication:'research'};
  const ZONE_AXIS={residential:.4,agricultural:1.55,industrial:2.9,
   commercial:4.15,civic:5.15,research:5.75};
- const NAMES=['a','ri','so','tal','ma','esh','vek','nu','ki','loro','shi','pan','yor','evi','ru','tha'];
+ const BUILD_STAGES=['planering','grundläggning','stomme','installationer','slutbesiktning'];
+  const NAMES=['a','ri','so','tal','ma','esh','vek','nu','ki','loro','shi','pan','yor','evi','ru','tha'];
  let actions=0,records=[],discoveries=0,constructed=0,researchSuccesses=0,cooperations=0,disagreements=0,ideas=0;
  let decisions=0,personalKnowledge=0,lastActor=0,totalProjects=0;
  const skill=(a,k)=>a.skills?.[k]||0;
@@ -224,7 +225,7 @@ function create(random){
    const score=clamp(separation,0,.24)*3.1+suitability-R()*.035;
    if(score>quality){quality=score;best={x,y,zone,terrain:ter,water,nutrition:nutr};}
   }
-  return best||{x:0,y:0,zone};
+  return best; // No fallback site on terrain that cannot be built.
  }
  function brainstorm(a,c,city,w){
   const p=agent(a);if(!city)return;
@@ -285,17 +286,21 @@ function create(random){
    costs*=1+Math.min(2,nearest/24);
    effort*=1+Math.min(2,nearest/20);
   }
-  const novel=c.researchTree?.length&&R()<.26?choose(c.researchTree):null;
+  const site=locateConstruction(city,concept.kind,w);
+   if(!site)return;
+   const novel=c.researchTree?.length&&R()<.26?choose(c.researchTree):null;
   const project={id:++totalProjects,city:city.id,kind:concept.kind,
    title:(novel?'Experiment '+novel.name:concept.label+' '+p.name.slice(0,4)+'-'+totalProjects),
    sourceIdea:novel?.id||null,sourceEffect:novel?.effect||null,
    founder:a.id,founderName:p.name,tech:concept.tech,
    need:concept.needs,created:w.step,
    // Actual land-use planning chooses terrain-suitable, separated plots.
-   ...locateConstruction(city,concept.kind,w),
+   ...site,
    status:'active',work:0,spent:0,required:+effort.toFixed(2),
-   materialCost:+costs.toFixed(2),workers:[],contributions:[],stages:['idé','samordning','bygge'],
-   outcome:null};
+   materialCost:+costs.toFixed(2),workers:[],contributions:[],
+    stages:BUILD_STAGES.slice(),stageIndex:0,stage:BUILD_STAGES[0],
+    stageHistory:[{stage:BUILD_STAGES[0],step:w.step}],
+    stallReason:null,lastProgressStep:null,outcome:null};
   const chosen=root.V18Architecture?.select(concept.kind,city,project,R);
  if(chosen){
   project.archetype=chosen.archetype;
@@ -315,8 +320,12 @@ function create(random){
   if(!project)return;
   // A project's material must arrive physically in its local city's inventory.
   if(!city.stock)city.stock={material:0,food:0};
-  const minMaterial=Math.max(.01,(project.materialCost-(project.spent||0))/Math.max(1,project.required-project.work)*.3);
-  if(city.stock.material<minMaterial)return;
+  const minMaterial=Math.max(.01,(project.materialCost-(project.spent||0))/Math.max(.001,project.required-project.work)*.3);
+   if(city.stock.material<minMaterial){
+    project.stallReason='Saknar lokalt byggmaterial';
+    return;
+   }
+   project.stallReason=null;
   const perk=(p.drive.creation*.8+p.drive.cooperation*.25+p.skill[project.tech]*.7);
   // Real morphology changes what citizens can manipulate and build.
   // Better crews work faster but consume proportional local construction stock.
@@ -331,7 +340,17 @@ function create(random){
   project.spent=(project.spent||0)+materialUse;
   const completedWork=Math.min(invested,project.required*fraction);
  project.work+=completedWork;
- a.energy=Math.max(.01,(a.energy||.8)-.0003*completedWork);
+   if(completedWork>0){
+    project.lastProgressStep=w.step;
+    const newStage=Math.min(BUILD_STAGES.length-1,
+     Math.floor((project.work/Math.max(.01,project.required))*BUILD_STAGES.length));
+    if(newStage>(project.stageIndex||0)){
+     project.stageIndex=newStage;project.stage=BUILD_STAGES[newStage];
+     project.stageHistory??=[];
+     project.stageHistory.push({stage:project.stage,step:w.step});
+    }
+   }
+  a.energy=Math.max(.01,(a.energy||.8)-.0003*completedWork);
   p.skill[project.tech]=clamp(p.skill[project.tech]+.003,0,1);
   p.contributions++;p.experience+=.03;
   p.lastProject=project.id;
@@ -350,7 +369,10 @@ function create(random){
    const assetIndex=(city.assets?.length||0),ang=assetIndex*2.39996;
    const radial=Math.min(.92,Math.sqrt(assetIndex+1)*.078);
    const asset={id:project.id,kind:project.kind,title:project.title,
-  archetype:project.archetype||null,archetypeId:project.archetypeId||null,
+   archetype:project.archetype||null,archetypeId:project.archetypeId||null,
+   construction:{started:project.created,finished:w.step,
+    spent:project.spent,stageHistory:(project.stageHistory||[]).slice(),
+    actualWorkers:project.workers.slice(),founder:project.founder},
     x:Number.isFinite(project.x)?project.x:Math.cos(ang)*radial,
     y:Number.isFinite(project.y)?project.y:Math.sin(ang)*radial,
     author:project.founder,workers:project.workers.length,
@@ -381,16 +403,16 @@ function create(random){
    if(!city.assetCounts)city.assetCounts={};
    city.assetCounts[project.kind]=(city.assetCounts[project.kind]||0)+1;
    // Resource feedback depends on what was built, not on a random city timer.
-   if(project.kind==='farm'||project.kind==='commons')c.resources.food+=4;
-   if(project.kind==='workshop'||project.kind==='factory')c.resources.material+=2.4;
-   if(project.kind==='power')c.resources.power+=3.1;
-   if(project.kind==='academy'||project.kind==='archive'||project.kind==='observatory')c.resources.ideas+=2;
-   if(project.kind==='transport')c.resources.material+=1.5;
+   // Completed facilities create capabilities, never free material or food.
+    if(project.kind==='workshop'||project.kind==='factory')city.industrialCapacity=(city.industrialCapacity||0)+1;
+    if(project.kind==='farm'||project.kind==='commons')city.agriculturalCapacity=(city.agriculturalCapacity||0)+1;
+    if(project.kind==='transport')city.transportCapacity=(city.transportCapacity||0)+1;
+    if(['academy','archive','observatory'].includes(project.kind))city.knowledgeCapacity=(city.knowledgeCapacity||0)+1;
    // Derived inventions have repeatable effects, beyond a decorative name.
    if(project.sourceEffect==='lärande')c.research+=.7;
-   if(project.sourceEffect==='produktion')c.resources.material+=.7;
-   if(project.sourceEffect==='energi')c.resources.power+=.8;
-   if(project.sourceEffect==='information')c.resources.ideas+=.5;
+   if(project.sourceEffect==='produktion')city.industrialEfficiency=(city.industrialEfficiency||0)+.02;
+    if(project.sourceEffect==='energi')city.energyEfficiency=(city.energyEfficiency||0)+.02;
+    if(project.sourceEffect==='information')city.knowledgeEfficiency=(city.knowledgeEfficiency||0)+.02;
    if(project.sourceEffect==='hållbarhet')city.ecology=(city.ecology||0)+.15;
    if(project.sourceEffect==='samordning')c.social=clamp(c.social+.02,0,1);
    if(project.sourceEffect==='transport')city.roads=(city.roads||0)+1;
@@ -598,7 +620,11 @@ function exploration(a,c,city,w){
    resources:{...c.resources},inventory:{...(city.stock||{material:0,food:0})},
    tech:Array.from(c.tech).map(v=>+v.toFixed(3)),
    assets:(city.assets||[]).slice(-320),assetsTotal:(city.assets||[]).length,
-   active:active.slice(0,12),recent:(city.activity||[]).slice(0,24),
+   active:active.slice(0,12).map(p=>({...p,
+     progress:clamp((p.work||0)/Math.max(.01,p.required||1),0,1),
+     stage:p.stage||BUILD_STAGES[Math.min(BUILD_STAGES.length-1,
+      Math.floor((p.work||0)/Math.max(.01,p.required||1)*BUILD_STAGES.length))]})),
+    recent:(city.activity||[]).slice(0,24),
    citizens:agents,zones:{...(city.districtCounts||{})},jobs:city.jobs||0,
    streets:(city.localRoads||[]).slice(-80),homes:city.homes||0,farms:city.farms||0,
    workshops:city.workshops||0,library:city.library||0,power:city.power||0,
