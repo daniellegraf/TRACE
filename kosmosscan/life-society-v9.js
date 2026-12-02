@@ -175,12 +175,15 @@ function create(random){
  function deriveNeed(city,c){
   const count=Math.max(1,city.registeredPopulation||Math.floor(c.members/Math.max(1,c.cities.length)));
   // Housing demand is real capacity, not one generic house worth six residents.
-  const beds=(city.assets||[]).reduce((sum,a)=>
-   sum+(['dwelling','midrise','highrise'].includes(a.kind)?
-    Math.max(3,Math.floor(a.capacity||1)*3):0),0);
-  const homes= Math.max(beds,(city.homes||0)*3),food=c.resources.food,mat=c.resources.material;
+  const assets=city.assets||[];
+ const beds=assets.reduce((sum,a)=>sum+
+  (['dwelling','midrise','highrise'].includes(a.kind)?
+   Math.max(3,Math.round((a.capacity||1)*3)):0),0);
+ // Count built residential capacity once, not beds multiplied by six.
+ const homes=assets.length?beds:(city.homes||0)*3;
+ const food=c.resources.food,mat=c.resources.material;
   return{
-   shelter:clamp((count-homes*6)/95,.015,1.4),
+   shelter:clamp(.17+(count-homes)/Math.max(16,count*.92),.10,1.4),
    food:clamp((45-food)/40,.16,1.4),
    material:clamp((50-mat)/40,.16,1.4),
    knowledge:.48/(1+(city.library||0)*.2),
@@ -253,10 +256,14 @@ function create(random){
    }
    const existing=city.assetCounts[concept.kind]||0;
    const shortage=(needs[concept.needs]||.2);
-   const novelty=1/(1+existing*.85);
+   const novelty=1/(1+existing*.46);
    const readiness=.75+.2*Math.min(1,c.tech[concept.tech]);
-   const score=(shortage*(.7+R()*.35)+p.drive.creation*.36+
-     p.drive.invention*.18+(concept.tech===p.favored?.18:0))*novelty*readiness;
+   // Prioritize the first shelter, lumber production and food facility.
+ const bootstrap=(concept.kind==='dwelling'&&!built('dwelling') ? .72:0)+
+  (concept.kind==='workshop'&&!built('workshop') ? .85:0)+
+  (concept.kind==='farm'&&!built('farm') ? .48:0);
+ const score=(shortage*(.76+R()*.32)+p.drive.creation*.36+
+  p.drive.invention*.18+(concept.tech===p.favored ? .18:0)+bootstrap)*novelty*readiness;
    options.push({concept,score});
   }
   if(!options.length)return;
@@ -264,7 +271,8 @@ function create(random){
   const candidate=options.find(o=>!(city.projects||[]).some(q=>q.status==='active'&&q.kind===o.concept.kind));
   const concept=(candidate||options[0]).concept;
   if(!city.projects)city.projects=[];
-  if(city.projects.filter(q=>q.status==='active').length>5)return;
+  // Bound independent real projects by available worker and material capacity.
+ if(city.projects.filter(q=>q.status==='active').length>=12)return;
   const current=city.projects.find(q=>q.status==='active'&&q.kind===concept.kind);
   if(current&&R()<.9)return;
   let costs=concept.cost*(.8+R()*.4);
@@ -288,7 +296,14 @@ function create(random){
    status:'active',work:0,spent:0,required:+effort.toFixed(2),
    materialCost:+costs.toFixed(2),workers:[],contributions:[],stages:['idé','samordning','bygge'],
    outcome:null};
-  city.projects.push(project);ideas++;p.ownIdeas.push(project.id);p.lastProject=project.id;
+  const chosen=root.V18Architecture?.select(concept.kind,city,project,R);
+ if(chosen){
+  project.archetype=chosen.archetype;
+  project.archetypeId=chosen.archetypeId;
+  project.design=chosen.design;
+  project.title=chosen.archetype+' · '+p.name.slice(0,4)+'-'+project.id;
+ }
+ city.projects.push(project);ideas++;p.ownIdeas.push(project.id);p.lastProject=project.id;
   log(w,'project',a,city,p.name+' föreslog '+concept.label.toLowerCase()+' för '+concept.needs+'.',
    {project:project.id,cost:costs,required:effort});
  }
@@ -304,23 +319,26 @@ function create(random){
   if(city.stock.material<minMaterial)return;
   const perk=(p.drive.creation*.8+p.drive.cooperation*.25+p.skill[project.tech]*.7);
   // Real morphology changes what citizens can manipulate and build.
-  const invested=.40+perk*.74+Math.min(1.2,a.g.brain.length*.025)+
-    Math.min(.56,(p.vocation?.work||0)*.008)+
-    Math.min(.75,(a.body?.manipulation||0)*.28);
+  // Better crews work faster but consume proportional local construction stock.
+ const crewEfficiency=1.48+Math.min(.42,(p.vocation?.work||0)*.011);
+ const invested=(.40+perk*.74+Math.min(1.2,a.g.brain.length*.025)+
+  Math.min(.56,(p.vocation?.work||0)*.008)+
+  Math.min(.75,(a.body?.manipulation||0)*.28))*crewEfficiency;
   const materialUse=Math.min(city.stock.material,
     project.materialCost*(Math.min(invested,project.required-project.work)/project.required));
   const fraction=materialUse/Math.max(.01,project.materialCost);
   city.stock.material-=materialUse;
   project.spent=(project.spent||0)+materialUse;
-  project.work+=Math.min(invested,project.required*fraction);
-  a.energy=Math.max(.01,(a.energy||.8)-.0003*invested);
+  const completedWork=Math.min(invested,project.required*fraction);
+ project.work+=completedWork;
+ a.energy=Math.max(.01,(a.energy||.8)-.0003*completedWork);
   p.skill[project.tech]=clamp(p.skill[project.tech]+.003,0,1);
   p.contributions++;p.experience+=.03;
   p.lastProject=project.id;
   if(!project.workers.includes(a.id)&&project.workers.length<40)project.workers.push(a.id);
   const found=project.contributions.find(x=>x.id===a.id);
-  if(found)found.work+=invested;
-  else if(project.contributions.length<48)project.contributions.push({id:a.id,name:p.name,work:invested});
+  if(found)found.work+=completedWork;
+ else if(project.contributions.length<48)project.contributions.push({id:a.id,name:p.name,work:completedWork});
   if(R()<.012)log(w,'work',a,city,p.name+' arbetar med '+project.title+'.',
    {project:project.id,progress:project.work/project.required});
   if(project.work>=project.required-.001){
@@ -332,6 +350,7 @@ function create(random){
    const assetIndex=(city.assets?.length||0),ang=assetIndex*2.39996;
    const radial=Math.min(.92,Math.sqrt(assetIndex+1)*.078);
    const asset={id:project.id,kind:project.kind,title:project.title,
+  archetype:project.archetype||null,archetypeId:project.archetypeId||null,
     x:Number.isFinite(project.x)?project.x:Math.cos(ang)*radial,
     y:Number.isFinite(project.y)?project.y:Math.sin(ang)*radial,
     author:project.founder,workers:project.workers.length,
@@ -345,6 +364,7 @@ function create(random){
    // A documented construction establishes physical work opportunities.
    city.jobs=(city.jobs||0)+Math.max(1,Math.floor(asset.capacity||1));
    if(w.emergence)w.emergence.complete(asset,project,city,c,{...w,W:180,H:112},a);
+ if(project.design)asset.architecture={...asset.architecture,...project.design};
    if(project.kind==='midrise'||project.kind==='highrise'){
     const population=Math.max(1,city.registeredPopulation||
       Math.floor(c.members/Math.max(1,c.cities.length)));
@@ -483,8 +503,11 @@ function exploration(a,c,city,w){
        (c.tech.filter(v=>v>=.16).length<12?.35:.08)},
    {name:'explore',score:p.drive.exploration*.8+Math.max(0,.5-energy)*.4+.2},
    {name:'harvest',score:.42+Math.max(0,25-resources.material)*.085+p.drive.exploration*.2},
-   {name:'design',score:p.drive.invention*.65+p.drive.creation*.2+.12},
-   {name:'work',score:p.drive.creation*.8+p.drive.cooperation*.15+((city?.projects||[]).some(x=>x.status==='active')?.80:0)},
+   {name:'design',score:p.drive.invention*.65+p.drive.creation*.2+.12+
+   ((city?.projects||[]).filter(x=>x.status==='active').length<3 ? .56:-.20)},
+ {name:'work',score:p.drive.creation*.8+p.drive.cooperation*.15+
+   ((city?.projects||[]).some(x=>x.status==='active')?1.18:0)+
+   Math.min(.35,Math.max(0,(city?.stock?.material||0))*.045)},
    {name:'teach',score:p.drive.cooperation*.85+.1},
    {name:'debate',score:p.drive.cooperation*.22+p.drive.invention*.15+
       ((city?.projects||[]).some(z=>z.status==='active')?.27:0)+
