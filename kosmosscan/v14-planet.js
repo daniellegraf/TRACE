@@ -121,7 +121,24 @@ function build(city){
     [x,y+d*.48-height]],pair[0],'#efe0b3');
   }
   // Urban skyline reflects actual persistent asset geometry.
-  if(profile.form==='solar'){
+  // Persistent facade materials are visible from planetary city LOD.
+   if(profile.facadeMaterial==='glazed'){
+    patch(ctx,x-w*.42,y-height*.75,w*.26,height*.25,'#8bbcc6','#c8e8e4');
+    patch(ctx,x-w*.08,y-height*.75,w*.26,height*.25,'#b0d1d5','#e2f2ef');
+   }else if(profile.facadeMaterial==='timber'){
+    for(let j=0;j<3;j++){
+     ctx.strokeStyle='#c19c79';ctx.lineWidth=.85;ctx.beginPath();
+     ctx.moveTo(x-w*.45+j*w*.15,y-height*.9);
+     ctx.lineTo(x-w*.45+j*w*.15,y-height*.2);ctx.stroke();
+    }
+   }else if(profile.facadeMaterial==='masonry'){
+    for(let j=0;j<3;j++){
+     ctx.strokeStyle='#dec2a1';ctx.lineWidth=.75;ctx.beginPath();
+     ctx.moveTo(x-w*.45,y-height*(.2+j*.24));
+     ctx.lineTo(x+w*.4,y-height*(.2+j*.24));ctx.stroke();
+    }
+   }
+   if(profile.form==='solar'){
    for(let i=0;i<4;i++)patch(ctx,x-w*.37+i*w*.19,y-height-res*.22,
      w*.16,res*.17,'#3b697a','#b5dad5');
   }else if(profile.form==='green'){
