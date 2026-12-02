@@ -4,9 +4,9 @@
    generated from causal combinations. NOT a model of real biological history.
 */
 'use strict';
-importScripts('./life-genetics-v7.js','./life-technology-v7.js','./life-society-v9.js','./life-taxonomy-v12.js','./life-emergence-v11.js','./life-economy-v12.js','./life-economy-v15.js','./life-demography-v15.js','./life-mobility-v15.js','./life-culture-v15.js','./life-households-v15.js','./life-navigation-v16.js','./life-biodiversity-v17.js','./life-v14.js','./civics-v14.js');
+importScripts('./life-architecture-v18.js','./life-genetics-v7.js','./life-technology-v7.js','./life-society-v9.js','./life-taxonomy-v12.js','./life-emergence-v11.js','./life-economy-v12.js','./life-economy-v15.js','./life-demography-v15.js','./life-mobility-v15.js','./life-culture-v15.js','./life-households-v15.js','./life-navigation-v16.js','./life-biodiversity-v17.js','./life-v14.js','./civics-v14.js');
 const G7=V7Genetics.create(rand),T7=V7Technology.create(rand),S9=V9Society.create(rand),E11=V11Emergence.create(rand,G7,V12Taxonomy),E12=V12Economy.create(rand),E15=V15Economy.create(rand);
-const V7_VERSION='15.0.0';
+const V7_VERSION='18.0.0';
 let L14=V14Lives.create(1),C14=V14Civics.create(),D15=V15Demography.create(1),M15=V15Mobility.create(rand),C15=V15Culture.create(rand),H15=V15Households.create();
 let v11Context=null,NV16=null,humanFounderGenome=null,lastFoundHuman=0;
 let rateFactor=1,biologyFactor=1,mutationEnabled=true,learningEnabled=true,cultureEnabled=true;
@@ -571,8 +571,10 @@ function foundCity(c,founder=null){
   aquatic:(founder?.body?.aquatic||0)>.6,
   foundingHabitat:terrain[pos(location.x,location.y)],
   districtCounts:{},localRoads:[],jobs:0,registeredPopulation:0,
-  assets:[],assetCounts:{},stock:{material:0,food:0}};
- c.cities.push(city.id);cities.push(city);c.resources.material-=5;
+  assets:[],assetCounts:{},stock:{material:5,food:0}};
+ // The founding organism transports five units from the clan's accumulated
+  // material inventory to the local city stock. Both ledgers balance.
+  c.cities.push(city.id);cities.push(city);c.resources.material-=5;
  if(founder)L14.founded(founder,city,step);
  architectureEvents++;
  speech(c,'grundande',c.name+' grundade bosättningen '+city.name+'. Byggnaderna kräver arbetsinsatser och leveranser.',[0,3,4,5],{city:city.id});
@@ -781,7 +783,7 @@ function societalAction(){
  // Work capacity grows with *active individuals*, rather than a hidden
  // village-sized global action bottleneck. A bounded worker budget retains
  // responsive UI without imposing a fixed ceiling on social opportunities.
- const workforce=Math.min(160,20+Math.floor((w.citizenIds?.length||0)*.62));
+ const workforce=Math.min(220,28+Math.floor((w.citizenIds?.length||0)*.88));
  S9.step(w,workforce);
  E11.dispatch({...w,W,H});
  E12.step(w);
