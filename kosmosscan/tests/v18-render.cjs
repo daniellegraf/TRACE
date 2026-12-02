@@ -24,6 +24,7 @@ function context(){
   width:208,height:168,getContext:()=>canvas})}};
 }
 const scope={self:{},...context()};
+scope.window=scope.self; // Both browser graphics modules register on window.
 for(const script of ['life-architecture-v18.js','v13-art.js','v14-planet.js']){
  vm.runInNewContext(fs.readFileSync(path.join(root,script),'utf8'),scope,{filename:script});
 }
