@@ -1356,7 +1356,7 @@ function openPanel(p){
  if(frame)updatePanel();
 }
 function initWorker(supplied,restore){
- worker?.terminate();worker=new Worker('./life-worker-v9.js?rev=18-1-architecture-city-growth');
+ worker?.terminate();worker=new Worker('./life-worker-v9.js?rev=18-2-causal-city-throughput');
  seed=Number(supplied)>>>0||119073;sampleMap.clear();window.KosmosAnatomyV16?.clear();window.KosmosArtV13?.clear();window.KosmosPlanetV14?.clear();terrainLOD?.dispose();terrainLOD=null;frame=null;geography=null;terrainCanvas=null;centered=false;
  selectedCity=null;selectedAgent=null;followAgentId=0;cameraOverride=false;follow=true;paused=false;
  timeScale=Number(restore?.timeScale)||1;
