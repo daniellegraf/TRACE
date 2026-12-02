@@ -816,6 +816,14 @@ function metrics(){
 }
 function siteSummary(city){
  const c=clans[city.clan];
+ const assets=city.assets||[],active=(city.projects||[]).filter(p=>p.status==='active');
+ const capacity=assets.reduce((n,a)=>n+
+   (['dwelling','midrise','highrise'].includes(a.kind)?
+    Math.max(3,Math.round((a.capacity||1)*3)):0),0);
+ const inhabitants=Math.max(0,city.registeredPopulation||0);
+ const activeBuilders=new Set(active.flatMap(p=>p.workers||[]));
+ const styles=new Set(assets.map(a=>a.archetypeId).filter(Boolean));
+ const stalled=active.filter(p=>p.stallReason);
  return{id:city.id,name:city.name,clan:city.clan,clanName:c.name,x:city.x,y:city.y,hue:c.hue,
  homes:city.homes||0,farms:city.farms||0,observatories:city.observatories||0,
  shipyards:city.shipyards||0,projects:(city.projects||[]).filter(p=>p.status==='complete').length,style:city.style||0,
@@ -825,6 +833,12 @@ function siteSummary(city){
   registeredResidents:city.registeredPopulation||0,
   founderId:city.founderId||null,founderSpecies:city.founderSpecies||null,
   foundingHabitat:city.foundingHabitat??null,aquatic:!!city.aquatic,
+   construction:{active:active.length,stalled:stalled.length,
+    stalls:stalled.slice(0,5).map(p=>({id:p.id,reason:p.stallReason})),
+    crewSize:activeBuilders.size,housingCapacity:capacity,
+    registeredResidents:inhabitants,housingShortage:Math.max(0,inhabitants-capacity),
+    namedStyles:styles.size,completed:assets.length,
+    localMaterial:+(city.stock?.material||0).toFixed(2)},
   tech:Array.from(c.tech,x=>Math.round(x*100)/100),knowledge:c.knowledge,
   population:Math.floor(c.members/Math.max(1,c.cities.length)),bioReadiness:c.bioReadiness,
   inventory:{...(city.stock||{material:0,food:0})},
