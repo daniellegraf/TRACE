@@ -1011,7 +1011,7 @@ function saveSnapshot(){
  };
 }
 function restoreSnapshot(s){
- if(!s||(s.version!==V7_VERSION&&s.version!=='14.0.0'&&s.version!=='13.0.0'&&s.version!=='12.0.0'&&s.version!=='11.0.0'&&s.version!=='9.0.0'&&s.version!=='8.0.0'&&s.version!=='7.0.0')||!Array.isArray(s.agents)||!Array.isArray(s.clans))
+ if(!s||(s.version!==V7_VERSION&&s.version!=='17.0.0'&&s.version!=='16.0.0'&&s.version!=='15.0.0'&&s.version!=='14.0.0'&&s.version!=='13.0.0'&&s.version!=='12.0.0'&&s.version!=='11.0.0'&&s.version!=='9.0.0'&&s.version!=='8.0.0'&&s.version!=='7.0.0')||!Array.isArray(s.agents)||!Array.isArray(s.clans))
   throw Error('Ogiltig sparfil eller fel version av livsmotorn.');
  const names=['seed','rng','id','step','clock','agents','clans','cities','messages','inventions',
   'milestones','flights','ancestry','nutrition','signal','terrain','temperature','water',
@@ -1064,7 +1064,23 @@ function restoreSnapshot(s){
   if(!(a.network instanceof Float32Array))a.network=new Float32Array(a.network);
   if(!(a.memory instanceof Float32Array))a.memory=new Float32Array(a.memory);
  }
- E11.restore(s.emergenceState,{agents,step});E12.restore(s.economyState);
+ // V18 restores older worlds without losing their IDs, real assets, jobs or
+  // inventories. Only an unbuilt settlement can receive a once-only
+  // founding-material allocation from its OWN clan's existing ledger.
+  if(s.version!=='18.0.0'){
+   for(const city of cities){
+    city.stock??={material:0,food:0};
+    city.assetCounts??={};
+    if((city.assets||[]).length||city.foundingStockInitialized)continue;
+    const c=clans[city.clan];
+    if(!c||!Number.isFinite(c.resources?.material))continue;
+    const transfer=Math.min(3,Math.max(0,c.resources.material-1));
+    city.stock.material=(city.stock.material||0)+transfer;
+    c.resources.material-=transfer;
+    city.foundingStockInitialized=true;
+   }
+  }
+  E11.restore(s.emergenceState,{agents,step});E12.restore(s.economyState);
  E15.restore(s.industryState,{terrain,water,temperature});
  M15=V15Mobility.create(rand);M15.restore(s.mobilityState);
  C15=V15Culture.create(rand);C15.restore(s.cultureState);
