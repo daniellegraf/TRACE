@@ -23,6 +23,7 @@ jobs:
         run: |
           node kosmosscan/tests/v18-architecture.cjs
           node kosmosscan/tests/v18-throughput.cjs
+          node kosmosscan/tests/v18-render.cjs
           node kosmosscan/tests/v17-biodiversity.cjs
           node kosmosscan/tests/v16-habitat-navigation.cjs
           node kosmosscan/tests/v16-population.cjs
