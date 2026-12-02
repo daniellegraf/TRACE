@@ -38,10 +38,12 @@ for(const kind of ['dwelling','midrise','highrise','shop','mall','farm','commons
  for(const variant of A.variants(kind)){
   const id=++count;
   // Look up an actual stored blueprint by ID; rendering does not invent assets.
-  const selected=Array.from({length:400},(_,i)=>
-   A.select(kind,{style:2},{id:i+1},()=>((i*37)%101)/101))
-   .find(v=>v.archetypeId===variant.id);
-  if(!selected)continue;
+  const catalog=A.variants(kind),n=catalog.length;
+  const target=catalog.findIndex(v=>v.id===variant.id);
+  const k=((target-(6+id))%n+n)%n;
+  const selected=A.select(kind,{style:2},{id},()=>(k+.5)/n);
+  assert.equal(selected.archetypeId,variant.id,
+   'Every V18 style must be constructible deterministically');
   const asset={id,kind,architecture:selected.design,archetype:selected.archetype,
    x:((id%13)-6)/10,y:((id%11)-5)/10,
    floors:kind==='highrise'?27:kind==='midrise'?6:1,modules:[]};
@@ -53,7 +55,7 @@ for(const kind of ['dwelling','midrise','highrise','shop','mall','farm','commons
  }
 }
 assert.equal(count,276,'All 276 catalog designs enumerated');
-assert(city.assets.length>100,'Many unique designs rendered in city layer');
+assert.equal(city.assets.length,276,'All 276 constructed design profiles draw into city layer');
 city.assetCount=city.assets.length;
 const planet=scope.self.KosmosPlanetV14.stamp(scope.canvas,city,
  {x:100,y:100},3,1000,true);
