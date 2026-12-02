@@ -198,13 +198,17 @@ function create(random){
   let same=0;
   for(const a of plots)if((a.zone||ZONES[a.kind])===zone)same++;
   const aspect=2.4+Math.sqrt(1+plots.length)*.40;
+   const occupied=plots.length,extent=clamp(.42+Math.sqrt(occupied+1)*.055,.45,.97);
   let best=null,quality=-Infinity;
   // Search actual geography for buildable plots, functional zoning and
   // separated footprints. No decorative houses are spawned here.
-  for(let k=0;k<24;k++){
-   const angle=origin+(city.style||0)*.24+(R()-.5)*1.25+
-     (same%7-3)*.035;
-   const r=clamp(.17+Math.sqrt(same+1)*.067+R()*.12,.10,.95);
+  for(let k=0;k<44;k++){
+    const angle=origin+(city.style||0)*.11+
+      Math.sin((k+1)*2.399963+same*.37)*.92;
+    // Search near the whole populated wedge, not only the outermost ring:
+    // buildings should fill interior plots before the city sprawls outward.
+    const r=clamp((.14+Math.sqrt((k+.5)/44)*.81)*extent+
+      (R()-.5)*.045,.10,.98);
    const x=Math.cos(angle)*r,y=Math.sin(angle)*r*.86;
    const px=city.x+x*aspect,py=city.y+y*aspect;
    const cell=w.pos(px,py);
@@ -525,12 +529,16 @@ function exploration(a,c,city,w){
    {name:'study',score:p.drive.research*.8+(city?.library||0)*.008+.17+
        (c.tech.filter(v=>v>=.16).length<12?.35:.08)},
    {name:'explore',score:p.drive.exploration*.8+Math.max(0,.5-energy)*.4+.2},
-   {name:'harvest',score:.42+Math.max(0,25-resources.material)*.085+p.drive.exploration*.2},
+   {name:'harvest',score:.42+Math.max(0,25-resources.material)*.085+
+     p.drive.exploration*.2+((city?.stock?.material||0)<1&&
+     city?.projects?.some(z=>z.status==='active')?.72:0)},
    {name:'design',score:p.drive.invention*.65+p.drive.creation*.2+.12+
-   ((city?.projects||[]).filter(x=>x.status==='active').length<3 ? .56:-.20)},
+    ((city?.projects||[]).filter(x=>x.status==='active').length<3 ? .56:
+     ((city?.projects||[]).filter(x=>x.status==='active').length>=12?-2:-.20))},
  {name:'work',score:p.drive.creation*.8+p.drive.cooperation*.15+
-   ((city?.projects||[]).some(x=>x.status==='active')?1.18:0)+
-   Math.min(.35,Math.max(0,(city?.stock?.material||0))*.045)},
+   ((city?.projects||[]).some(x=>x.status==='active')?
+       (Number(city?.stock?.material||0)>.08?1.18:-.45):0)+
+    Math.min(.35,Math.max(0,(city?.stock?.material||0))*.045)},
    {name:'teach',score:p.drive.cooperation*.85+.1},
    {name:'debate',score:p.drive.cooperation*.22+p.drive.invention*.15+
       ((city?.projects||[]).some(z=>z.status==='active')?.27:0)+
