@@ -598,7 +598,7 @@ function exploration(a,c,city,w){
    resources:{...c.resources},inventory:{...(city.stock||{material:0,food:0})},
    tech:Array.from(c.tech).map(v=>+v.toFixed(3)),
    assets:(city.assets||[]).slice(-320),assetsTotal:(city.assets||[]).length,
-   active:active.slice(0,8),recent:(city.activity||[]).slice(0,24),
+   active:active.slice(0,12),recent:(city.activity||[]).slice(0,24),
    citizens:agents,zones:{...(city.districtCounts||{})},jobs:city.jobs||0,
    streets:(city.localRoads||[]).slice(-80),homes:city.homes||0,farms:city.farms||0,
    workshops:city.workshops||0,library:city.library||0,power:city.power||0,
