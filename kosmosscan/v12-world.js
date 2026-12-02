@@ -734,7 +734,22 @@ function renderCityDetails(city,full){
  ['Bokfört bytesvärde',Number(city.market?.ledger||0).toFixed(2)],['Aktiva arbeten',city.jobs||0],['Grundare',city.founderId?'#'+city.founderId:'—'],
  ['Grundarens art',city.founderSpecies||'—'],
  ['Vattenanpassad stad',city.aquatic?'ja':'nej'],['Byggprojekt',city.works?.length||0]].forEach(([k,v])=>place.append(detailValue(k,v)));
- const zoning=document.createElement('h3');zoning.textContent='STADSDELAR OCH FUNKTION';place.append(zoning);
+ const construction=city.construction||{};
+  if(construction.active!==undefined){
+   const h3c=document.createElement('h3');h3c.textContent='V18 · BYGGANDE OCH BOSTADSBALANS';
+   place.append(h3c);
+   [['Samtidiga byggprojekt',construction.active],
+    ['Byggprojekt med resursstopp',construction.stalled],
+    ['Verkliga byggarbetare',construction.crewSize],
+    ['Bostadskapacitet (personer)',construction.housingCapacity],
+    ['Registrerade boende',construction.registeredResidents],
+    ['Bostadsbrist (personer)',construction.housingShortage],
+    ['Arkitektoniska varianter',construction.namedStyles]]
+   .forEach(([key,value])=>place.append(detailValue(key,fmt(value||0))));
+   for(const reason of construction.stalls||[])
+    place.append(detailValue('Byggstopp #'+reason.id,reason.reason));
+  }
+  const zoning=document.createElement('h3');zoning.textContent='STADSDELAR OCH FUNKTION';place.append(zoning);
  for(const [zone,n] of Object.entries(city.zones||{}).sort((a,b)=>b[1]-a[1]))
   place.append(detailValue(zone,n+' byggda objekt'));
  const bykind={};for(const a of city.assets||[])bykind[a.kind]=(bykind[a.kind]||0)+1;
@@ -1086,7 +1101,8 @@ function updatePanel(){
    const unique=new Set((s.assets||[]).map(a=>a.archetype).filter(Boolean)).size;
    p.textContent=(s.assetCount||s.assets?.length||0)+' byggnader · '+
     (s.works?.length||0)+' aktiva projekt'+
-    (unique?' · '+unique+' synliga byggstilar':'');
+    (unique?' · '+unique+' synliga byggstilar':'')+
+    (s.construction?.housingShortage?' · '+s.construction.housingShortage+' saknar bostadskapacitet':'');
   const b=document.createElement('button');b.textContent='UTFORSKA ↗';b.onclick=()=>openCity(s);c.append(tag,h,p,b);list.append(c);
  }
  const ecosystem=$('ecologyCensus');ecosystem.replaceChildren();
