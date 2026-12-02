@@ -941,11 +941,15 @@ function render(){
   summary.assets=(c.assets||[]).slice(-limit).map(a=>({
    id:a.id,kind:a.kind,x:a.x,y:a.y,modules:a.modules?.map(m=>[m.kind,m.variant,m.scale,m.angle])||[],
    architecture:a.architecture||null,capacity:a.capacity||1,floors:a.floors||1,
-   author:a.author||null,title:a.title||'',archetype:a.archetype||null
+   author:a.author||null,title:a.title||'',archetype:a.archetype||null,
+    construction:a.construction?{finished:a.construction.finished,
+     spent:a.construction.spent,workers:a.construction.actualWorkers?.length||0}:null
   }));
   summary.works=(c.projects||[]).filter(p=>p.status==='active').slice(-14).map(p=>({
    id:p.id,kind:p.kind,title:p.title,x:p.x,y:p.y,
-   progress:Math.max(0,Math.min(1,(p.work||0)/Math.max(1,p.required||1)))
+   progress:Math.max(0,Math.min(1,(p.work||0)/Math.max(1,p.required||1))),
+    stage:p.stage||'planering',stallReason:p.stallReason||null,
+    workers:p.workers?.length||0,required:p.required,spent:p.spent,materialCost:p.materialCost
   }));
   summary.radius=Math.min(13,2.1+Math.sqrt(Math.max(1,summary.assetCount))*0.37);
   summary.localRoads=(c.localRoads||[]).slice(-130);
