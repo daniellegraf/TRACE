@@ -718,6 +718,27 @@ function renderCityDetails(city,full){
  const bykind={};for(const a of city.assets||[])bykind[a.kind]=(bykind[a.kind]||0)+1;
  const types=document.createElement('h3');types.textContent='BYGGNADER I STADEN';place.append(types);
  for(const [key,val] of Object.entries(bykind).sort((a,b)=>b[1]-a[1]))place.append(detailValue(key,val));
+  const distinct=[...new Set((city.assets||[]).map(a=>a.archetype).filter(Boolean))];
+  if(distinct.length){
+   const h4=document.createElement('h3');h4.textContent='ARKITEKTUR — SYNBARA VARIANTER';
+   place.append(h4);
+   place.append(detailValue('Unika namn i laddade byggnader',distinct.length));
+   for(const name of distinct.slice(-16))place.append(detailValue('Arkitektur',name));
+  }
+  const projects=full?.active||city.works||[];
+  if(projects.length){
+   const ph=document.createElement('h3');ph.textContent='PÅGÅENDE BYGGARBETSPLATSER';
+   place.append(ph);
+   for(const job of projects.slice(0,12)){
+    const progress=Number.isFinite(job.progress)?job.progress:
+     (job.work||0)/Math.max(1,job.required||1);
+    const spent=Number(job.spent||0),budget=Number(job.materialCost||0);
+    const suffix=budget?' · material '+spent.toFixed(1)+'/'+budget.toFixed(1):'';
+    place.append(detailValue(job.title||job.kind,
+     Math.round(Math.max(0,Math.min(1,progress))*100)+' %'+
+     ' · '+(job.workers?.length||0)+' arbetare'+suffix));
+   }
+  }
  if(full?.citizens?.length){
   const workers=document.createElement('h3');workers.textContent='FAKTISKA INVÅNARE OCH YRKEN';
   place.append(workers);
@@ -1037,7 +1058,11 @@ function updatePanel(){
  for(const s of (activePane==='cities'?sites.slice(0,90):[])){
   const c=document.createElement('article');c.className='object-card';
   const tag=document.createElement('div');tag.className='kicker';tag.textContent=s.clanName+' / NIVÅ '+s.level;
-  const h=document.createElement('h3');h.textContent=s.name;const p=document.createElement('p');p.textContent=(s.assetCount||s.assets?.length||0)+' byggnader · '+(s.works?.length||0)+' aktiva projekt';
+  const h=document.createElement('h3');h.textContent=s.name;const p=document.createElement('p');
+   const unique=new Set((s.assets||[]).map(a=>a.archetype).filter(Boolean)).size;
+   p.textContent=(s.assetCount||s.assets?.length||0)+' byggnader · '+
+    (s.works?.length||0)+' aktiva projekt'+
+    (unique?' · '+unique+' synliga byggstilar':'');
   const b=document.createElement('button');b.textContent='UTFORSKA ↗';b.onclick=()=>openCity(s);c.append(tag,h,p,b);list.append(c);
  }
  const ecosystem=$('ecologyCensus');ecosystem.replaceChildren();
