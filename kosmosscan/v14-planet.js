@@ -75,16 +75,19 @@ function build(city){
  }
  foot.sort((l,r)=>l.y-r.y);
  for(const {a,x,y} of foot){
-  const kind=a.kind||'dwelling',pair=colors[kind]||colors.dwelling;
+  const kind=a.kind||'dwelling',pair=colors[kind]||colors.dwelling,profile=a.architecture||{};
   const assetCount=Math.max(1,count),res=clamp(3.1+Math.log2(assetCount+1)*.52,3.8,9.5);
   const floors=clamp(a.floors||a.architecture?.floors||1,1,55);
   const height=res*(kind==='highrise'?Math.min(11,2+floors*.17):
    kind==='midrise'?Math.min(4.5,1.4+floors*.35):
    (kind==='communication'||kind==='observatory')?2.8:
-    kind==='factory'||kind==='power'?1.9:kind==='academy'?1.7:1.0);
-  const w=(kind==='farm'||kind==='commons')?res*2.7:kind==='mall'?res*2.75:
-   kind==='factory'?res*1.7:kind==='highrise'?res*1.5:res*1.14;
-  const d=kind==='farm'||kind==='commons'?res*1.7:res*.83;
+    kind==='factory'||kind==='power'?1.9:kind==='academy'?1.7:1.0)*
+    clamp(profile.heightMultiplier||1,.65,1.8);
+  const w=((kind==='farm'||kind==='commons')?res*2.7:kind==='mall'?res*2.75:
+   kind==='factory'?res*1.7:kind==='highrise'?res*1.5:res*1.14)*
+    clamp(profile.widthMultiplier||1,.55,2);
+  const d=(kind==='farm'||kind==='commons'?res*1.7:res*.83)*
+    clamp(profile.depthMultiplier||1,.7,1.5);
   if(kind==='farm'||kind==='commons'){
    patch(ctx,x-w/2,y-d/2,w,d,pair[0],pair[1]);
    ctx.strokeStyle='#d9d28a';ctx.lineWidth=.95;
@@ -96,7 +99,9 @@ function build(city){
    patch(ctx,x-w/2,y-d/2,w,d,pair[0],pair[1]);continue;
   }
   // Real asset gets an expressive isometric rooftop; not one generic dot.
-  const variations=shapes[kind]||4;
+  const variations=profile.form==='dome'||profile.form==='spire'?7:
+    profile.form==='gable'||profile.form==='canopy'?3:
+    profile.form==='sawtooth'?5:shapes[kind]||4;
   poly(ctx,[[x-w/2,y],[x,y+d*.55],[x+w/2,y],[x,y-d*.48]],
    '#6d6e5e','#f2d9a8');
   poly(ctx,[[x-w/2,y],[x,y+d*.55],[x,y+d*.55-height],[x-w/2,y-height]],pair[1],'#2d413e');
@@ -114,6 +119,20 @@ function build(city){
   }else{
    poly(ctx,[[x-w/2,y-height],[x,y-d*.55-height],[x+w/2,y-height],
     [x,y+d*.48-height]],pair[0],'#efe0b3');
+  }
+  // Urban skyline reflects actual persistent asset geometry.
+  if(profile.form==='solar'){
+   for(let i=0;i<4;i++)patch(ctx,x-w*.37+i*w*.19,y-height-res*.22,
+     w*.16,res*.17,'#3b697a','#b5dad5');
+  }else if(profile.form==='green'){
+   for(let i=0;i<4;i++)patch(ctx,x-w*.39+i*w*.22,y-height-res*.15,
+     w*.13,res*.13,'#5d9162','#c5d6b3');
+  }else if(profile.form==='twin'){
+   patch(ctx,x-w*.33,y-height-res*.48,w*.22,res*.4,'#769a9d','#dce9de');
+   patch(ctx,x+w*.15,y-height-res*.60,w*.22,res*.52,'#678e95','#dae8db');
+  }else if(profile.form==='glass'){
+   poly(ctx,[[x-w*.44,y-height],[x,y-height-res*.40],
+    [x+w*.44,y-height],[x,y-height+res*.10]],'#b1d6ce','#e2f2e7');
   }
   if(kind==='highrise'||kind==='midrise'){
    // The visible storeys depend on built floors, not random skyline tokens.
