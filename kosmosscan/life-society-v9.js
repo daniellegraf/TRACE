@@ -281,7 +281,17 @@ function create(random){
   const current=city.projects.find(q=>q.status==='active'&&q.kind===concept.kind);
   if(current&&R()<.9)return;
   let costs=concept.cost*(.8+R()*.4);
-  let effort=concept.labor*(.7+R()*.55);
+   let effort=concept.labor*(.7+R()*.55);
+   // Material savings are justified by unlocked technology and actual built
+   // workshops and factories; no new resource stock is ever fabricated.
+   const productionAssets=(city.assetCounts?.factory||0)+
+      (city.assetCounts?.workshop||0);
+   const materialSaving=clamp((c.tech[8]||0)*.23+
+      Math.min(.18,productionAssets*.06),0,.41);
+   const rawMaterialCost=costs;
+   costs*=1-materialSaving;
+   effort*=1-Math.min(.18,(c.tech[14]||0)*.13+
+      Math.min(.06,productionAssets*.025));
   // A road over long geography requires more resources and labor.
   if(concept.kind==='transport'){
    const neighbours=w.cities.filter(x=>x.clan===city.clan&&x.id!==city.id);
@@ -301,7 +311,9 @@ function create(random){
    // Actual land-use planning chooses terrain-suitable, separated plots.
    ...site,
    status:'active',work:0,spent:0,required:+effort.toFixed(2),
-   materialCost:+costs.toFixed(2),workers:[],contributions:[],
+   materialCost:+costs.toFixed(2),
+    standardCost:+rawMaterialCost.toFixed(2),materialSaving:+materialSaving.toFixed(3),
+    workers:[],contributions:[],
     stages:BUILD_STAGES.slice(),stageIndex:0,stage:BUILD_STAGES[0],
     stageHistory:[{stage:BUILD_STAGES[0],step:w.step}],
     stallReason:null,lastProgressStep:null,outcome:null};
