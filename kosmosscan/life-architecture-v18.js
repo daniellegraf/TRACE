@@ -8,10 +8,23 @@ const RAW={"dwelling":[["Timrad stuga","gable",0.84,0.85],["Stenhus","gable",0.9
 const ROOFS={gable:0,dome:1,terrace:2,canopy:3,flat:4,hip:0,courtyard:2,
  stilt:3,twin:4,green:2,arcade:3,glass:1,sawtooth:4,field:4,solar:4,spire:1};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+// Three physically distinct facades for every base typology: surface grid,
+// exposed structural ribs, and deep recessed window bays. A palette changes
+// render geometry, not the amount of construction resources available.
+const FACADES=[
+ {name:'murad',id:'masonry',tint:10,spacing:1,depth:1.04},
+ {name:'panelklädd',id:'timber',tint:-14,spacing:2,depth:.96},
+ {name:'glasfasad',id:'glazed',tint:22,spacing:3,depth:1.08}
+];
 const entries=Object.fromEntries(Object.entries(RAW).map(([kind,variants])=>[
- kind,variants.map(([label,form,width,height],i)=>Object.freeze({
-  id:kind+'-'+(i+1),label,form,width,height,roof:ROOFS[form]??4
- }))
+ kind,variants.flatMap(([label,form,width,height],i)=>FACADES.map((facade,j)=>Object.freeze({
+  id:kind+'-'+(i+1)+'-'+facade.id,
+  label:label+' · '+facade.name,
+  baseLabel:label,form,width:width*(1+(j-1)*.075),
+  height:height*(1+(j-1)*.055),
+  depth:facade.depth,roof:ROOFS[form]??4,
+  material:facade.id,facadeSpacing:facade.spacing,tint:facade.tint
+ })))
 ]));
 function select(kind,city,project,random){
  const variants=entries[kind]||entries.dwelling;
@@ -22,13 +35,17 @@ function select(kind,city,project,random){
  const v=variants[index];
  return{
   archetype:v.label,archetypeId:v.id,
-  design:{form:v.form,roofStyle:v.roof,
+  design:{form:v.form,roofStyle:v.roof,facadeMaterial:v.material,
+   facadeSpacing:v.facadeSpacing,facadeTint:v.tint,
    widthMultiplier:clamp(v.width,.55,2),heightMultiplier:clamp(v.height,.65,1.8),
-   depthMultiplier:clamp(1+(v.width-1)*.28,.75,1.4),
+   depthMultiplier:clamp(v.depth*(1+(v.width-1)*.28),.75,1.5),
    facadeVariant:(index+(project?.id||0)+(city?.style||0))%7,
    accentHue:(index*13+(city?.style||0)*7)%36}
  };
 }
 function count(){return Object.values(entries).reduce((n,a)=>n+a.length,0);}
-root.V18Architecture=Object.freeze({select,count,variants:kind=>(entries[kind]||[]).map(v=>({...v}))});
+root.V18Architecture=Object.freeze({
+ select,count,baseCount:()=>Object.values(RAW).reduce((n,a)=>n+a.length,0),
+ variants:kind=>(entries[kind]||[]).map(v=>({...v}))
+});
 })(typeof self!=='undefined'?self:globalThis);
