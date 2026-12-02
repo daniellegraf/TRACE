@@ -734,9 +734,11 @@ function renderCityDetails(city,full){
      (job.work||0)/Math.max(1,job.required||1);
     const spent=Number(job.spent||0),budget=Number(job.materialCost||0);
     const suffix=budget?' · material '+spent.toFixed(1)+'/'+budget.toFixed(1):'';
+    const reason=job.stallReason?' · STOPP: '+job.stallReason:'';
+    const phase=job.stage?' · '+job.stage:'';
     place.append(detailValue(job.title||job.kind,
      Math.round(Math.max(0,Math.min(1,progress))*100)+' %'+
-     ' · '+(job.workers?.length||0)+' arbetare'+suffix));
+     ' · '+(Array.isArray(job.workers)?job.workers.length:job.workers||0)+' arbetare'+phase+reason+suffix));
    }
   }
  if(full?.citizens?.length){
