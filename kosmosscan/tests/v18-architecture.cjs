@@ -11,7 +11,8 @@ vm.runInNewContext(fs.readFileSync(path.join(root,'life-architecture-v18.js'),'u
 vm.runInNewContext(fs.readFileSync(path.join(root,'life-society-v9.js'),'utf8'),scope,
  {filename:'life-society-v9.js'});
 const A=scope.self.V18Architecture;
-assert.equal(A.count(),92,'The persistent catalog should contain 92 distinct archetypes');
+assert.equal(A.baseCount(),92,'There should be 92 fundamentally different base typologies');
+assert.equal(A.count(),276,'Material-facade combinations yield 276 individually persistent design variants');
 const types=['dwelling','midrise','highrise','shop','mall','farm','commons','workshop',
  'factory','academy','power','observatory','exchange','archive','clinic','council',
  'transport','shipyard','communication'];
@@ -54,6 +55,11 @@ function scenario(initialStock,seed){
 const supplied=scenario(500,49119);
 assert(supplied.built>=20,'A populated supplied society should build many sites');
 assert(supplied.city.assets.length===supplied.built);
+assert(supplied.city.assets.every(a=>a.construction?.spent>0&&a.construction?.actualWorkers.length),
+ 'Each completed asset carries a real five-stage labor and materials audit');
+assert(supplied.city.projects.filter(p=>p.status==='complete').every(p=>
+ p.stageHistory.length>=3&&p.stageHistory[0].stage==='planering'),
+ 'Projects advance through documented construction phases');
 assert(supplied.city.assets.every(a=>a.author>=1&&a.workforce.length>=1),
  'Every completed building retains real founder and working crew');
 assert(supplied.city.assets.every(a=>a.archetype&&a.archetypeId&&
@@ -75,7 +81,7 @@ for(const old of ["'15.0.0'","'16.0.0'","'17.0.0'"])
  assert(worker.includes("s.version!=="+old),'Old save compatibility: '+old);
 for(const script of ['v13-art.js','v14-planet.js','v12-world.js'])
  new vm.Script(fs.readFileSync(path.join(root,script),'utf8'),{filename:script});
-console.log(JSON.stringify({result:'PASS',archetypes:A.count(),types:types.length,
+console.log(JSON.stringify({result:'PASS',archetypes:A.count(),baseArchetypes:A.baseCount(),types:types.length,
  built:supplied.built,distinctCompleted:new Set(supplied.city.assets.map(a=>a.archetype)).size,
  materialSpent:+materials.toFixed(2),noPhantomBuild:unfunded.built===0,
  oldSaveVersions:true},null,2));
