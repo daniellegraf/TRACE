@@ -1,4 +1,4 @@
-name: KOSMOSSCAN V14 true-world evolution and biographies
+name: KOSMOSSCAN V18 city building and evolutionary causality
 on:
   push:
     branches:
@@ -8,7 +8,7 @@ on:
       - '.github/workflows/kosmosscan-v12.yml'
   workflow_dispatch:
 concurrency:
-  group: kosmosscan-v17-${{ github.ref }}
+  group: kosmosscan-v18-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   deterministic-simulation:
@@ -21,6 +21,7 @@ jobs:
           node-version: '22'
       - name: Species, economy, transport and causality tests
         run: |
+          node kosmosscan/tests/v18-architecture.cjs
           node kosmosscan/tests/v17-biodiversity.cjs
           node kosmosscan/tests/v16-habitat-navigation.cjs
           node kosmosscan/tests/v16-population.cjs
