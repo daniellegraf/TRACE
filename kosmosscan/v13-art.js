@@ -57,9 +57,9 @@ function building(ctx,city,asset,p,scale){
  const kind=asset.kind||'dwelling',t=TYPES[kind]||TYPES.dwelling;
  const architecture=asset.architecture||{},base=hash((asset.id||1)*1327+(city.style||0)*8191);
  const r=clamp(scale,3,33),sizeVariant=.82+((base>>>7)%80)/170;
- const w=r*sizeVariant*(kind==='mall'?2.50:kind==='shop'?1.45:
+ let w=r*sizeVariant*(kind==='mall'?2.50:kind==='shop'?1.45:
   kind==='factory'||kind==='academy'?1.45:kind==='highrise'?1.38:1.04);
- const depth=r*(kind==='exchange'||kind==='shipyard'||kind==='mall'?1.18:.78);
+ let depth=r*(kind==='exchange'||kind==='shipyard'||kind==='mall'?1.18:.78);
  const floors=clamp(asset.floors||architecture.floors||1,1,55);
  const stories=kind==='highrise'?Math.min(11,2+floors*.18):
   kind==='midrise'?Math.min(4.5,1.3+floors*.36):
@@ -67,10 +67,15 @@ function building(ctx,city,asset,p,scale){
   kind==='shop'?1.15:
   kind==='observatory'||kind==='communication'?2.9:
   kind==='power'||kind==='factory'?1.85:kind==='council'||kind==='academy'?1.46:1.0;
- const h=r*stories*(.52+((base>>>15)%60)/190);
+ let h=r*stories*(.52+((base>>>15)%60)/190);
+  // Every real asset now owns a persistent geometry profile.
+  w*=clamp(architecture.widthMultiplier||1,.55,2);
+  depth*=clamp(architecture.depthMultiplier||1,.7,1.5);
+  h*=clamp(architecture.heightMultiplier||1,.65,1.8);
  const biologicalStyle=architecture.radial?1:architecture.aquatic?3:
   architecture.segmented?2:(city.style||0)%5;
- const mainHue=(t.h+(architecture.hue||0)*.09+(city.style||0)*2)%360;
+ const mainHue=(t.h+(architecture.hue||0)*.09+(city.style||0)*2+
+   (architecture.accentHue||0))%360;
  ctx.save();ctx.translate(p.x,p.y);
  // Footprint shadow is hard-edged for clarity; not an atmospheric blur.
  ellipse(ctx,w*.18,h*.16,w*.74,depth*.54,'#111d1c88');
@@ -94,9 +99,19 @@ function building(ctx,city,asset,p,scale){
   }else{
    for(let n=0;n<3;n++)ellipse(ctx,w*(n/3-.3),-depth*.24,1.8+r*.055,2+r*.05,'#b3c18d');
   }
-  ctx.restore();return;
- }
- if(kind==='transport'){
+  if(architecture.form==='glass'){
+    // A greenhouse roof appears only for a completed greenhouse farm.
+    poly(ctx,[[-w*.57,-depth*.48],[-w*.12,-depth*.79],[w*.54,-depth*.42],
+      [w*.65,depth*.34],[0,depth*.06],[-w*.53,depth*.44]],
+      '#b7d9c199','#d2ece0');
+    for(let i=0;i<5;i++){
+      const xx=-w*.45+i*w*.22;
+      line(ctx,xx,-depth*.49,xx+w*.11,depth*.32,'#ecf6dd',.8);
+    }
+   }
+   ctx.restore();return;
+  }
+  if(kind==='transport'){
   poly(ctx,[[-w*.85,depth*.27],[w*.7,-depth*.45],[w*.86,-depth*.25],[-w*.72,depth*.44]],
    '#b9aa8a','#e3cda9');
   for(let i=0;i<4;i++){const x=w*(-.58+i*.36);
@@ -113,11 +128,47 @@ function building(ctx,city,asset,p,scale){
   hue(mainHue,t.s,t.l-23),hue(mainHue,18,33));
  poly(ctx,[[-w*.51,-h],[w*.07,depth*.38-h],[w*.62,-depth*.02-h],[w*.02,-depth*.4-h]],
   hue(mainHue,t.s,t.l+7),hue(mainHue,20,78));
- const roofStyle=kind==='highrise'||kind==='midrise'||kind==='mall'?4:
+ const roofStyle=Number.isInteger(architecture.roofStyle)?architecture.roofStyle:
+   kind==='highrise'||kind==='midrise'||kind==='mall'?4:
   kind==='observatory'?1:kind==='factory'?4:
   kind==='exchange'?3:biologicalStyle;
  strokeRoof(ctx,w,depth*.92,h,roofStyle,mainHue);
- // Carved modules physically depend on the constructed blueprint.
+  const form=architecture.form;
+  if(form==='solar'){
+    // Solar geometry belongs only to a real power installation.
+    for(let i=0;i<4;i++){
+      ctx.fillStyle=i%2?'#344c62':'#42657a';
+      ctx.fillRect(-w*.38+i*w*.19,-h-depth*.38,w*.16,depth*.26);
+      line(ctx,-w*.38+i*w*.19,-h-depth*.15,
+       -w*.22+i*w*.19,-h-depth*.15,'#c6e7dc',.75);
+    }
+  }else if(form==='green'){
+    for(let i=0;i<4;i++)
+      ellipse(ctx,-w*.38+i*w*.24,-h-depth*.23,
+       Math.max(1,w*.075),Math.max(1,depth*.06),'#659a65');
+  }else if(form==='twin'){
+    poly(ctx,[[w*.03,-h],[w*.41,-h],[w*.39,-h-r*.42],[w*.05,-h-r*.42]],
+     '#648d94','#c8e3dd');
+    poly(ctx,[[-w*.40,-h],[-w*.12,-h],[-w*.15,-h-r*.29],[-w*.39,-h-r*.29]],
+     '#698b96','#c8e3dd');
+  }else if(form==='sawtooth'){
+    for(let i=0;i<4;i++){
+     const x=-w*.40+i*w*.23;
+     poly(ctx,[[x,-h-depth*.22],[x+w*.12,-h-depth*.48],
+      [x+w*.24,-h-depth*.22]],'#c5c6b3','#e2dfbd');
+    }
+  }else if(form==='glass'||form==='arcade'){
+    poly(ctx,[[-w*.42,-h-depth*.13],[0,-h-depth*.56],[w*.43,-h-depth*.12]],
+     '#a4cacaa8','#e1efda');
+  }else if(form==='courtyard'){
+    ctx.strokeStyle='#e7e2bc';ctx.lineWidth=1.6;
+    ctx.strokeRect(-w*.29,-h-depth*.26,w*.53,depth*.21);
+  }
+  if(form==='stilt'){
+   for(const x of [-.35,-.1,.16,.41])
+    line(ctx,w*x,depth*.30,w*x,depth*.30+r*.34,'#75664b',Math.max(1,r*.07));
+  }
+  // Carved modules physically depend on the constructed blueprint.
  const n=asset.modules?.length||3,details=Math.max(2,Math.min(6,n));
  for(let k=0;k<details;k++){
   const xx=-w*.35+k*w*.52/details;
