@@ -54,6 +54,10 @@ assert.match(index,/<script src="\/trace-mindprint-v2\.js\?v=2"><\/script>/,'Min
 assert.match(server,/app\.get\("\/trace-mindprint-v2\.js"/,'Mindprint V2 engine route missing');
 assert.match(server,/function validateMindprintContract\(proof\)/,'Mindprint V2 server contract validation missing');
 assert.match(index,/mindprint_contract:/,'Mindprint V2 is not bound into creator proofs');
+assert.match(index,/<option value="verified">TRACE Verified · signal only<\/option>/,'Verified signal-only share option missing');
+assert.match(index,/selectedArtworkStyle==="verified"\)drawVerifiedSignal\(\)/,'Verified share renderer missing');
+assert.match(index,/if\(selectedArtworkStyle==="verified"\)return \{pages:\[artworkPage\]\}/,'Verified share style must remain single-page');
+assert.match(index,/Human-leaning/,'Verified share visual leaning label missing');
 
 const mpSandbox={
   console,
