@@ -6552,6 +6552,7 @@ document.addEventListener("DOMContentLoaded",()=>{
               <option value="glyph">Artwork + glyph</option>
               <option value="glyphqr">Glyph + QR</option>
               <option value="full">Full TRACE · title + glyph + QR</option>
+              <option value="verified">TRACE Verified · signal only</option>
             </select>
           </label>
           <label class="shareStylePicker" for="share_export_format">
@@ -8311,7 +8312,7 @@ document.addEventListener("DOMContentLoaded",()=>{
 
   async function renderShareArtifact(proof, artworkStyle){
     const p=proof||lastProof;
-    const selectedArtworkStyle=["standard","title","glyph","glyphqr","full"].includes(artworkStyle)?artworkStyle:shareArtworkStyle;
+    const selectedArtworkStyle=["standard","title","glyph","glyphqr","full","verified"].includes(artworkStyle)?artworkStyle:shareArtworkStyle;
     if(!p||!p.glyph_seed)throw new Error("Create a badge first.");
     const previewSource=await traceResolvePreviewSource(p).catch(()=>"");
     const publication=await tracePublishPublicProof(p);
@@ -8322,6 +8323,7 @@ document.addEventListener("DOMContentLoaded",()=>{
     const shareUsername=traceResolveShareUsername(),shareHandle=shareUsername?"@"+shareUsername:"";
     const resolvedTitleSource=p?.payload_text||p?.title||p?.artwork_title||p?.work_title||p?.badge_title||p?.metadata?.title||p?.public_metadata?.title||p?.payload?.title||p?.payload_title||document.getElementById("app_payload_text")?.value||document.getElementById("payload_text")?.value||"Untitled work";
     const resolvedTitle=String(resolvedTitleSource).split(/\r?\n/)[0].trim()||"Untitled work";
+    const shareVisual=traceShareLabelsForProof(p).originInfo;
 
     function loadImage(src){return new Promise(resolve=>{if(!src)return resolve(null);const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>resolve(null);img.crossOrigin="anonymous";img.src=src;});}
     const previewImg=await loadImage(previewSource||p.img_data_url||p.img_preview_url||p.thumb_data_url||p.wm_data_url||null);
@@ -8376,12 +8378,48 @@ document.addEventListener("DOMContentLoaded",()=>{
 
     function drawTitle(){const fs=Math.max(18,Math.round(minD*.032));ctx.save();ctx.font=`800 ${fs}px ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial`;let text=resolvedTitle,maxW=outW-safe*2-fs*1.4;while(text.length>4&&ctx.measureText(text).width>maxW)text=text.slice(0,-2);if(text!==resolvedTitle)text=text.replace(/[.… ]+$/,'')+'…';const padX=fs*.68,padY=fs*.48,w=Math.min(outW-safe*2,ctx.measureText(text).width+padX*2),h=fs+padY*2,x=(outW-w)/2,y=outH-safe-h;ctx.fillStyle="rgba(3,7,13,.76)";traceFillRoundRect(ctx,x,y,w,h,h*.27);ctx.strokeStyle="rgba(255,255,255,.15)";ctx.lineWidth=Math.max(1,fs*.04);traceStrokeRoundRect(ctx,x,y,w,h,h*.27);ctx.fillStyle="#f7fbff";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(text,outW/2,y+h/2);ctx.restore();}
     function drawTraceMark(){const fs=Math.max(11,Math.round(minD*.015));const text=["TRACE VERIFIED",shareHandle].filter(Boolean).join(" · ");ctx.save();ctx.font=`800 ${fs}px ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial`;const w=ctx.measureText(text).width+fs*1.55,h=fs*2.15,x=safe,y=safe;ctx.fillStyle="rgba(3,7,13,.74)";traceFillRoundRect(ctx,x,y,w,h,h/2);ctx.strokeStyle="rgba(53,240,163,.42)";ctx.lineWidth=Math.max(1,fs*.06);traceStrokeRoundRect(ctx,x,y,w,h,h/2);ctx.fillStyle="#effff7";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(text,x+w/2,y+h/2);ctx.restore();}
+    function drawVerifiedSignal(){
+      const visual=shareVisual||{};
+      let leaning="Visual analysis unavailable",score="—",accent="rgba(233,243,255,.36)",dot="#9aa7b4";
+      if(visual.visualClass==="human"){leaning="Human-leaning";score=visual.humanScoreText||"—";accent="rgba(53,240,163,.34)";dot="#35f0a3";}
+      else if(visual.visualClass==="ai_like"){leaning="AI-like";score=visual.aiScoreText||"—";accent="rgba(255,91,122,.34)";dot="#ff6f8b";}
+      else if(visual.visualClass==="mixed"){leaning="Inconclusive";score=visual.humanScoreText!=="—"?("Human "+visual.humanScoreText+" · AI "+visual.aiScoreText):"—";accent="rgba(255,190,92,.32)";dot="#ffc66d";}
+      const fs=Math.max(12,Math.round(minD*.016));
+      const subFs=Math.max(10,Math.round(minD*.0125));
+      const title="TRACE VERIFIED";
+      ctx.save();
+      ctx.font=`850 ${fs}px ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial`;
+      const titleW=ctx.measureText(title).width;
+      ctx.font=`650 ${subFs}px ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial`;
+      const subText=leaning+(score&&score!=="—"?" · "+score:"");
+      const subW=ctx.measureText(subText).width;
+      const padX=Math.max(14,Math.round(fs*.9)),padY=Math.max(10,Math.round(fs*.62));
+      const gap=Math.max(5,Math.round(fs*.34));
+      const dotSize=Math.max(5,Math.round(fs*.34));
+      const w=Math.min(outW-safe*2,Math.max(titleW+dotSize+gap,subW)+padX*2+dotSize);
+      const h=padY*2+fs+subFs+gap;
+      const x=safe,y=outH-safe-h;
+      ctx.fillStyle="rgba(3,7,13,.68)";
+      traceFillRoundRect(ctx,x,y,w,h,Math.max(14,Math.round(h*.25)));
+      ctx.strokeStyle=accent;ctx.lineWidth=Math.max(1,fs*.055);
+      traceStrokeRoundRect(ctx,x,y,w,h,Math.max(14,Math.round(h*.25)));
+      ctx.beginPath();ctx.fillStyle=dot;ctx.arc(x+padX+dotSize/2,y+padY+fs*.48,dotSize/2,0,Math.PI*2);ctx.fill();
+      ctx.textAlign="left";ctx.textBaseline="alphabetic";
+      ctx.fillStyle="rgba(247,251,255,.95)";
+      ctx.font=`850 ${fs}px ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial`;
+      ctx.fillText(title,x+padX+dotSize+gap,y+padY+fs);
+      ctx.fillStyle="rgba(233,243,255,.64)";
+      ctx.font=`650 ${subFs}px ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial`;
+      ctx.fillText(subText,x+padX,y+padY+fs+gap+subFs);
+      ctx.restore();
+    }
 
     if(selectedArtworkStyle==="standard")drawQr(qrX,qrY,qrSize);
     if(selectedArtworkStyle==="title")drawTitle();
     if(selectedArtworkStyle==="glyph")drawSpatialGlyph(glyphX,glyphY,glyphSize);
     if(selectedArtworkStyle==="glyphqr"){drawSpatialGlyph(glyphX,glyphY,glyphSize);drawQr(qrX,qrY,qrSize);}
     if(selectedArtworkStyle==="full"){drawSpatialGlyph(glyphX,glyphY,glyphSize);drawQr(qrX,qrY,qrSize);drawTraceMark();drawTitle();}
+    if(selectedArtworkStyle==="verified")drawVerifiedSignal();
 
     const pageOneUrl=canvas.toDataURL("image/png");
     const pageTwo=document.createElement("canvas");pageTwo.width=1080;pageTwo.height=1080;const vtx=pageTwo.getContext("2d");
@@ -8391,7 +8429,9 @@ document.addEventListener("DOMContentLoaded",()=>{
     vtx.fillStyle="rgba(233,243,255,.80)";vtx.font="700 20px ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial";vtx.fillText(resolvedTitle.slice(0,54),540,942);vtx.fillStyle="rgba(233,243,255,.48)";vtx.font="600 16px ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial";vtx.fillText([shareHandle,dateText,"Badge "+shortId].filter(Boolean).join(" · ").slice(0,72),540,978);
     const pageTwoUrl=pageTwo.toDataURL("image/png"),baseName=typeof traceArtifactBaseName==="function"?traceArtifactBaseName(p):"trace-share-badge";
     const humanFormat=format==="original"?`${outW} × ${outH}`:`${outW} × ${outH}`;
-    return {pages:[{key:"artwork",dataUrl:pageOneUrl,filename:baseName+"-art.png",meta:`Page 1 of 2 · ${humanFormat} PNG · ${selectedArtworkStyle}`,artworkStyle:selectedArtworkStyle,qrEditable:["standard","glyphqr","full"].includes(selectedArtworkStyle),glyphEditable:["glyph","glyphqr","full"].includes(selectedArtworkStyle),qrPlacement:traceClampShareQrPlacement(shareQrPlacement),glyphPlacement:traceClampShareGlyphPlacement(shareGlyphPlacement),heroPose:glyphRender.pose},{key:"verify",dataUrl:pageTwoUrl,filename:baseName+"-verify.png",meta:"Page 2 of 2 · QR only · 1080 × 1080 PNG"}]};
+    const artworkPage={key:"artwork",dataUrl:pageOneUrl,filename:baseName+(selectedArtworkStyle==="verified"?"-verified":"-art")+".png",meta:selectedArtworkStyle==="verified"?`TRACE Verified · ${humanFormat} PNG · signal only`:`Page 1 of 2 · ${humanFormat} PNG · ${selectedArtworkStyle}`,artworkStyle:selectedArtworkStyle,qrEditable:["standard","glyphqr","full"].includes(selectedArtworkStyle),glyphEditable:["glyph","glyphqr","full"].includes(selectedArtworkStyle),qrPlacement:traceClampShareQrPlacement(shareQrPlacement),glyphPlacement:traceClampShareGlyphPlacement(shareGlyphPlacement),heroPose:glyphRender.pose};
+    if(selectedArtworkStyle==="verified")return {pages:[artworkPage]};
+    return {pages:[artworkPage,{key:"verify",dataUrl:pageTwoUrl,filename:baseName+"-verify.png",meta:"Page 2 of 2 · QR only · 1080 × 1080 PNG"}]};
   }
 
 
@@ -8434,7 +8474,7 @@ document.addEventListener("DOMContentLoaded",()=>{
 
     document.querySelector("#share_artwork_style")?.addEventListener("change", async (event)=>{
       const nextStyle = String(event.target.value || "standard");
-      if(!["standard","title","glyph","glyphqr","full"].includes(nextStyle)) return;
+      if(!["standard","title","glyph","glyphqr","full","verified"].includes(nextStyle)) return;
       shareArtworkStyle = nextStyle;
       try{ localStorage.setItem("trace_share_artwork_style", nextStyle); }catch(e){}
       if(!lastProof || !lastProof.glyph_seed) return;
