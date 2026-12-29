@@ -1263,7 +1263,7 @@ function getActiveUser(){
   return "";
 }
 </script>
-<script src="/trace-glyph-v1.js?v=51.23"></script>
+<script src="/trace-glyph-v1.js?v=52.advanced"></script>
 <script src="/trace-mindprint-v2.js?v=2"></script>
 
 <style>
@@ -3179,6 +3179,14 @@ function textToU8(s){ return new TextEncoder().encode(s||""); }
 function clamp01(x){ return Math.max(0, Math.min(1, x)); }
 
 const TRACE_ORIGIN_CONTRACT_VERSION = "trace-origin-v1";
+const TRACE_ADVANCED_ORIGIN_CONTRACT_VERSION = "trace-origin-v2";
+const TRACE_ADVANCED_ORIGIN_SEMANTICS = "categorical_forensic_assessment";
+function traceAdvancedClassification(report){
+  if(report?.scan_type!=="advanced" || !["Human","AI-Generated"].includes(report.label) ||
+     !["High","Moderate","Low"].includes(report.confidence) || !["Authentic","Manipulated"].includes(report.authenticity) ||
+     !Array.isArray(report.tools) || !report.tools.includes("classify_image")) return null;
+  return report.confidence==="Low"?"inconclusive":report.label==="Human"?"human_leaning":"ai_like";
+}
 const TRACE_ORIGIN_THRESHOLDS = Object.freeze({
   humanMax: 0.35,
   aiMin: 0.65
@@ -3229,10 +3237,10 @@ function normalizeTraceOriginContract(response, expected = {}){
       contract:response
     });
   }
-  if(response.contract_version !== TRACE_ORIGIN_CONTRACT_VERSION){
+  if(response.contract_version !== TRACE_ADVANCED_ORIGIN_CONTRACT_VERSION){
     throw Object.assign(new Error("Unsupported Origin Scan contract version."), {code:"origin_contract_version_mismatch"});
   }
-  if(response.score_semantics !== "ai_probability"){
+  if(response.score_semantics !== TRACE_ADVANCED_ORIGIN_SEMANTICS){
     throw Object.assign(new Error("Origin Scan score semantics are invalid."), {code:"origin_score_semantics_mismatch"});
   }
   if(response.provider !== "WinstonAI" || response.confidence_state !== "available"){
@@ -3242,21 +3250,18 @@ function normalizeTraceOriginContract(response, expected = {}){
     throw Object.assign(new Error("Origin Scan request ID is missing."), {code:"origin_request_id_missing"});
   }
 
-  const aiProbability = traceFiniteProbability(response.ai_probability);
-  const humanProbability = traceFiniteProbability(response.human_probability);
-  if(aiProbability === null || humanProbability === null){
-    throw Object.assign(new Error("Origin Scan probabilities are invalid."), {code:"invalid_origin_probabilities"});
+  const classification = traceAdvancedClassification(response.provider_result);
+  if(!classification || !/^[a-f0-9]{64}$/.test(String(response.provider_result?.receipt||"")) || response.ai_probability!==null || response.human_probability!==null){
+    throw Object.assign(new Error("Origin Scan must return a categorical Advanced Scan assessment."), {code:"invalid_advanced_origin_report"});
   }
-  if(Math.abs((aiProbability + humanProbability) - 1) > TRACE_ORIGIN_SCORE_TOLERANCE){
-    throw Object.assign(new Error("Origin Scan probabilities conflict."), {code:"provider_score_conflict"});
-  }
+  const aiProbability=null, humanProbability=null;
 
   const clientHash = traceRawSha256Hex(expected.client_sha256);
   const serverHash = traceRawSha256Hex(response.input?.server_sha256 || response.input?.sha256);
   if(!/^[a-f0-9]{64}$/.test(serverHash)){
     throw Object.assign(new Error("Origin Scan did not return a valid server image hash."), {code:"server_hash_missing"});
   }
-  if(response.input?.hash_match === false || (clientHash && clientHash !== serverHash)){
+  if(response.input?.hash_match !== true || !clientHash || clientHash !== serverHash){
     throw Object.assign(new Error("Input integrity mismatch"), {
       code:"input_integrity_mismatch",
       client_sha256:clientHash,
@@ -3264,7 +3269,6 @@ function normalizeTraceOriginContract(response, expected = {}){
     });
   }
 
-  const classification = traceClassifyAiProbability(aiProbability);
   const backendClassification = String(response.classification || "");
   if(backendClassification && backendClassification !== classification){
     throw Object.assign(new Error("Backend and frontend Origin Scan classifications disagree."), {code:"origin_classification_mismatch"});
@@ -3272,8 +3276,8 @@ function normalizeTraceOriginContract(response, expected = {}){
 
   return {
     provider:"WinstonAI",
-    contract_version:TRACE_ORIGIN_CONTRACT_VERSION,
-    score_semantics:"ai_probability",
+    contract_version:TRACE_ADVANCED_ORIGIN_CONTRACT_VERSION,
+    score_semantics:TRACE_ADVANCED_ORIGIN_SEMANTICS,
     ai_probability:aiProbability,
     human_probability:humanProbability,
     score_0_1:aiProbability,
@@ -3314,6 +3318,15 @@ function traceStoredOriginView(origin){
   const o = origin && typeof origin === "object" ? origin : {};
   if(o.reason === "no_image") return {kind:"no_image", analysis_available:false};
 
+  const advancedClassification = traceAdvancedClassification(o.provider_result);
+  if(o.contract_version===TRACE_ADVANCED_ORIGIN_CONTRACT_VERSION && o.score_semantics===TRACE_ADVANCED_ORIGIN_SEMANTICS &&
+     o.ok===true && o.analysis_available===true && !o.local_fallback && advancedClassification && advancedClassification===o.classification &&
+     o.ai_probability===null && o.human_probability===null && o.score_0_1===null){
+    return {kind:"advanced",analysis_available:true,ai_probability:null,human_probability:null,score_0_1:null,
+      classification:advancedClassification,visual_class:traceVisualClassFromClassification(advancedClassification),
+      provider:"Winston AI · Advanced Scan",request_id:String(o.request_id||""),confidence:o.provider_result.confidence,
+      authenticity:o.provider_result.authenticity};
+  }
   const explicitCanonical =
     o.contract_version === TRACE_ORIGIN_CONTRACT_VERSION &&
     o.score_semantics === "ai_probability";
@@ -3365,14 +3378,14 @@ function traceOriginClass(origin){
   const view = traceStoredOriginView(origin);
   if(view.kind === "no_image") return "no_image";
   if(view.kind === "legacy_ambiguous") return "legacy_ambiguous";
-  if(view.kind !== "canonical" || !view.analysis_available) return "unavailable";
+  if(!["canonical","advanced"].includes(view.kind) || !view.analysis_available) return "unavailable";
   return traceVisualClassFromClassification(view.classification);
 }
 
 function traceApplyOriginClassification(origin){
   const o = origin && typeof origin === "object" ? origin : {};
   const view = traceStoredOriginView(o);
-  if(view.kind !== "canonical" || !view.analysis_available){
+  if(!["canonical","advanced"].includes(view.kind) || !view.analysis_available){
     o.analysis_available = false;
     o.ai_flag = false;
     o.mixed_flag = false;
@@ -3420,6 +3433,7 @@ function traceOriginPresentation(origin, proof){
   const provenance = traceHumanProvenance(proof);
 
   const hasScore = view.kind === "canonical" && view.analysis_available;
+  const hasAdvanced = view.kind === "advanced" && view.analysis_available;
   const aiPercent = hasScore ? Math.round(view.ai_probability * 1000) / 10 : null;
   const humanPercent = hasScore ? Math.round(view.human_probability * 1000) / 10 : null;
   const aiScoreText = hasScore ? aiPercent.toFixed(1) + "%" : "—";
@@ -3475,6 +3489,7 @@ function traceOriginPresentation(origin, proof){
     visualClass,
     classification:view.classification || "unavailable",
     ...selected,
+    summaryLabel:hasAdvanced ? selected.summaryLabel+" · Advanced Scan · "+view.confidence+" confidence" : selected.summaryLabel,
     badgeLabel:"VISUAL ANALYSIS · " + selected.shortLabel.toUpperCase(),
     scoreText:aiScoreText,
     aiScoreText,
@@ -3483,9 +3498,11 @@ function traceOriginPresentation(origin, proof){
     humanPercent,
     estimateLabel:hasScore ? "AI-likeness" : "AI-likeness unavailable",
     humanEstimateLabel:hasScore ? "Human-likeness" : "Human-likeness unavailable",
-    provider:hasScore ? String(view.provider || "WinstonAI") : "—",
-    requestId:hasScore ? String(view.request_id || "") : "",
-    analysisAvailable:hasScore,
+    provider:hasAdvanced ? view.provider+" · "+view.authenticity+" (provider assessment)" : hasScore ? String(view.provider || "WinstonAI") : "—",
+    requestId:(hasScore||hasAdvanced) ? String(view.request_id || "") : "",
+    analysisAvailable:hasScore||hasAdvanced,
+    advanced:hasAdvanced,
+    forensicConfidence:hasAdvanced ? view.confidence : "",
     provenance
   };
 }
@@ -3539,14 +3556,14 @@ function traceProofPresentation(proof, checks){
       ? "Profile and badge Mindprints linked"
       : (profileMindprint || badgeMindprint ? "Partial Mindprint record" : "Mindprint not recorded"),
     visualStatus: visual.shortLabel,
-    visualStatusLong: "Visual Origin Analysis: " + visual.shortLabel,
+    visualStatusLong: "Visual Origin Analysis: " + visual.summaryLabel,
     aiEstimate: visual.aiScoreText,
     humanEstimate: visual.humanScoreText,
     visualProvider: visual.provider,
-    aiEstimateLong: visual.aiScoreText === "—"
+    aiEstimateLong: visual.advanced ? "No numeric AI probability reported" : visual.aiScoreText === "—"
       ? "AI-likeness unavailable"
       : "AI-likeness: " + visual.aiScoreText,
-    humanEstimateLong: visual.humanScoreText === "—"
+    humanEstimateLong: visual.advanced ? "No numeric human probability reported" : visual.humanScoreText === "—"
       ? "Human-likeness unavailable"
       : "Human-likeness: " + visual.humanScoreText,
     createdLabel: Number.isFinite(ts) ? new Date(ts).toLocaleString() : "Unknown",
@@ -4539,6 +4556,9 @@ function traceSafeOriginDiagnostics({response=null, origin=null, clientHash="", 
   const input = response?.input || origin?.input || {};
   const providerResult = response?.provider_result || origin?.provider_result || {};
   return {
+    contract_version:String(response?.contract_version || origin?.contract_version || "trace-origin-v2"),
+    forensic_confidence:String(providerResult.confidence||""),
+    forensic_authenticity:String(providerResult.authenticity||""),
     request_id:String(response?.request_id || origin?.request_id || ""),
     client_sha256:String(clientHash || input.client_sha256 || ""),
     server_sha256:String(input.server_sha256 || input.sha256 || origin?.input_sha256 || ""),
@@ -4624,7 +4644,7 @@ async function attemptWinstonAI(file){
     form.append("client_request_id", requestId);
 
     const controller = new AbortController();
-    const timeout = setTimeout(()=>controller.abort(), 90000);
+    const timeout = setTimeout(()=>controller.abort(), 135000);
     try{
       const response = await fetch(endpoint, {
         method:"POST",
@@ -4714,6 +4734,7 @@ async function attemptWinstonAI(file){
 
   try{
     const origin = normalizeTraceOriginContract(data,{client_sha256:clientHash});
+    if(origin.request_id!==requestId) throw Object.assign(new Error("Origin Scan request ID does not match."),{code:"origin_request_id_mismatch"});
     currentOriginScan = origin;
     tracePublishOriginDiagnostics(traceSafeOriginDiagnostics({response:data,origin,clientHash,status:response.status}));
     return origin;
@@ -5299,7 +5320,7 @@ function makeBadgeHtml(proof){
   const helix = renderProofGlyph(proof,"badge");
 
   const badgeClass = proofInfo.signed ? "good" : "neutral";
-  const estimate = originInfo.analysisAvailable
+  const estimate = originInfo.advanced ? ` · Advanced Scan · ${originInfo.forensicConfidence} confidence` : originInfo.analysisAvailable
     ? ` · Human ${originInfo.humanScoreText} · AI ${originInfo.aiScoreText}`
     : "";
 
@@ -5676,7 +5697,7 @@ $("#btn_analyze").addEventListener("click", async ()=>{
   // panel displays only the canonical Winston contract returned by the server.
   const originInfo = traceOriginPresentation(origin, null);
   $("#origin_out").textContent =
-    `Winston AI · ${originInfo.summaryLabel} · Human-likeness ${originInfo.humanScoreText} · AI-likeness ${originInfo.aiScoreText}`;
+    `Winston AI · ${originInfo.summaryLabel}`;
   const windowS = Number($("#window_s").value || 24);
   const ts = Date.now();
 
@@ -5714,7 +5735,7 @@ $("#btn_analyze").addEventListener("click", async ()=>{
     profileMindprint.textHash, profileMindprint.rhythmHash, profileMindprint.behaviorCommitment||"legacy-profile-mindprint",
     badgeMindprint.textHash, badgeMindprint.rhythmHash, badgeMindprint.behaviorCommitment||"legacy-badge-mindprint",
     imgHash || "noimg",
-    "origin="+origin.score_0_1.toFixed(4),
+    "origin="+(origin.score_0_1===null?"advanced:"+origin.classification+":"+origin.provider_result.confidence:origin.score_0_1.toFixed(4)),
     "visual_class="+traceOriginClass(origin)
   ].join("|");
   const glyphSeed = await sha256Hex(textToU8(seedMaterial));
@@ -5750,7 +5771,7 @@ $("#btn_analyze").addEventListener("click", async ()=>{
     origin: {
       provider:origin.provider,
       contract_version:origin.contract_version,
-      score_semantics:"ai_probability",
+      score_semantics:origin.score_semantics,
       ai_probability:origin.ai_probability,
       human_probability:origin.human_probability,
       score_0_1:origin.ai_probability,
@@ -8391,7 +8412,7 @@ document.addEventListener("DOMContentLoaded",()=>{
       ctx.font=`850 ${fs}px ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial`;
       const titleW=ctx.measureText(title).width;
       ctx.font=`650 ${subFs}px ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial`;
-      const subText=leaning+(score&&score!=="—"?" · "+score:"");
+      const subText=leaning+(visual.advanced?" · "+visual.forensicConfidence+" confidence":score&&score!=="—"?" · "+score:"");
       const subW=ctx.measureText(subText).width;
       const padX=Math.max(14,Math.round(fs*.9)),padY=Math.max(10,Math.round(fs*.62));
       const gap=Math.max(5,Math.round(fs*.34));
@@ -8729,7 +8750,9 @@ document.addEventListener("DOMContentLoaded",()=>{
     const d=value&&typeof value==="object"?value:{};
     return {
       build:"trace-v50-origin-contract-parity-fix",
-      contract_version:"trace-origin-v1",
+      contract_version:String(d.contract_version||"trace-origin-v2"),
+      forensic_confidence:String(d.forensic_confidence||""),
+      forensic_authenticity:String(d.forensic_authenticity||""),
       request_id:String(d.request_id||""),
       client_sha256:String(d.client_sha256||""),
       server_sha256:String(d.server_sha256||""),

@@ -119,7 +119,7 @@ async function resilientSupabaseFetch(input, init = {}) {
 
 const app = express();
 app.use((req, res, next) => {
-  res.setHeader("X-TRACE-Build", "trace-v51.26-mindprint-v2");
+  res.setHeader("X-TRACE-Build", "trace-v52-advanced-origin");
   next();
 });
 app.disable("x-powered-by");
@@ -150,7 +150,7 @@ const CONFIG = Object.freeze({
   dailyLimitPerIp: envInt("TRACE_DAILY_LIMIT_PER_IP", 20, 1, 10_000),
   globalDailyLimit: envInt("TRACE_GLOBAL_DAILY_LIMIT", 100, 1, 1_000_000),
   maxConcurrentScans: envInt("TRACE_MAX_CONCURRENT_SCANS", 2, 1, 20),
-  winstonTimeoutMs: envInt("TRACE_WINSTON_TIMEOUT_MS", 35_000, 5_000, 120_000),
+  winstonTimeoutMs: envInt("TRACE_WINSTON_TIMEOUT_MS", 75_000, 5_000, 120_000),
   uploadedFileLifetimeMs: envInt("TRACE_UPLOAD_LIFETIME_MS", 3 * 60 * 1000, 30_000),
   proofPublishWindowMs: envInt("TRACE_PROOF_PUBLISH_WINDOW_MS", 60 * 60 * 1000, 60_000),
   proofPublishLimitPerIp: envInt("TRACE_PROOF_PUBLISH_LIMIT_PER_IP", 20, 1, 500),
@@ -755,14 +755,12 @@ function makePublicUrl(req, filename) {
 
 const TRACE_ORIGIN_CONTRACT_VERSION = "trace-origin-v1";
 const TRACE_ORIGIN_SCORE_SEMANTICS = "ai_probability";
+const TRACE_ADVANCED_ORIGIN_CONTRACT_VERSION = "trace-origin-v2";
+const TRACE_ADVANCED_ORIGIN_SEMANTICS = "categorical_forensic_assessment";
+const WINSTON_ADVANCED_ENDPOINT = "https://api.gowinston.ai/v2/advanced-image-detection";
+const WINSTON_ADVANCED_TOOL_IDS = new Set(["classify_image","extract_metadata","ela_image","residual_noise_maps","edge_anomaly_heat_map","cfa_pattern_analysis"]);
 const TRACE_ORIGIN_THRESHOLDS = Object.freeze({ humanMax: 0.35, aiMin: 0.65 });
 const TRACE_ORIGIN_SCORE_TOLERANCE = 0.03;
-// V50 deliberately ignores the legacy WINSTON_IMAGE_VERSION variable so an
-// old Render value such as "3" cannot silently break parity again. Pin a model
-// only through TRACE_WINSTON_IMAGE_VERSION; otherwise Winston "latest" is used.
-const WINSTON_IMAGE_VERSION = cleanEnvValue(
-  process.env.TRACE_WINSTON_IMAGE_VERSION || "latest"
-);
 const ORIGIN_INPUT_LIFETIME_MS = envInt(
   "TRACE_ORIGIN_INPUT_LIFETIME_MS",
   3 * 60 * 1000,
@@ -1109,6 +1107,64 @@ function normalizeWinstonOriginResponse(rawResponse, {
   };
 }
 
+// Advanced Scan returns a forensic verdict and categorical confidence, not
+// a calibrated probability. Never turn High/Moderate/Low into percentages.
+function advancedWinstonClassification(label, confidence) {
+  if (!["Human", "AI-Generated"].includes(label) || !["High","Moderate","Low"].includes(confidence)) return null;
+  if (confidence === "Low") return "inconclusive";
+  return label === "Human" ? "human_leaning" : "ai_like";
+}
+function normalizeWinstonAdvancedResponse(raw, {requestId, input, latencyMs} = {}) {
+  const classification = advancedWinstonClassification(raw?.label, raw?.confidence);
+  if (!raw || typeof raw !== "object" || raw.status !== 200 || !classification ||
+      !["Authentic","Manipulated"].includes(raw.authenticity) ||
+      !Array.isArray(raw.tool_used) || !raw.tool_used.includes("classify_image")) {
+    return canonicalOriginError({requestId,input,latencyMs,confidenceState:"invalid_provider_response",
+      errorCode:"invalid_advanced_provider_response",errorMessage:"Winston did not return a valid Advanced Scan report"});
+  }
+  // Keep the signed public report compact. Do not retain EXIF, generated text,
+  // bystander details, temporary forensic artifact URLs or the full raw report.
+  return {
+    ok:true, provider:"WinstonAI", contract_version:TRACE_ADVANCED_ORIGIN_CONTRACT_VERSION,
+    score_semantics:TRACE_ADVANCED_ORIGIN_SEMANTICS, ai_probability:null, human_probability:null,
+    classification, confidence_state:"available", input, request_id:requestId,
+    provider_result:{scan_type:"advanced",label:raw.label,confidence:raw.confidence,
+      authenticity:raw.authenticity,tools:[...new Set(raw.tool_used.filter(id=>WINSTON_ADVANCED_TOOL_IDS.has(id)))].sort(),
+      source_field:"label",source_semantics:TRACE_ADVANCED_ORIGIN_SEMANTICS},
+    error_code:null,error_message:null,diagnostics:{latency_ms:latencyMs??null,fallback_used:false}
+  };
+}
+function isValidAdvancedOrigin(origin) {
+  const report = origin?.provider_result;
+  const classification = advancedWinstonClassification(report?.label,report?.confidence);
+  return Boolean(origin?.contract_version === TRACE_ADVANCED_ORIGIN_CONTRACT_VERSION &&
+    origin.score_semantics === TRACE_ADVANCED_ORIGIN_SEMANTICS && origin.ai_probability === null &&
+    origin.human_probability === null && origin.score_0_1 === null &&
+    report?.scan_type === "advanced" && ["Authentic","Manipulated"].includes(report.authenticity) &&
+    Array.isArray(report.tools) && report.tools.includes("classify_image") &&
+    report.tools.every(id=>WINSTON_ADVANCED_TOOL_IDS.has(id)) &&
+    classification && origin.classification === classification &&
+    origin.visual_class === ({human_leaning:"human",ai_like:"ai_like",inconclusive:"mixed"})[classification]);
+}
+
+// Domain-separated server receipt binds the returned assessment to the actual
+// uploaded bytes. A creator signature alone cannot establish that a scan ran.
+// The existing server-only secret makes receipts survive normal Render restarts.
+function signAdvancedOriginReceipt(origin) {
+  const key = cleanEnvValue(process.env.TRACE_ORIGIN_ATTESTATION_SECRET || SUPABASE_SECRET_KEY || WINSTON_TOKEN);
+  if (!key) return null;
+  const r = origin.provider_result;
+  const material = JSON.stringify(["trace-advanced-origin-receipt-v1",origin.request_id,
+    origin.input?.server_sha256,origin.classification,r.label,r.confidence,r.authenticity,r.tools]);
+  return crypto.createHmac("sha256",key).update(material).digest("hex");
+}
+function verifyAdvancedOriginReceipt(origin) {
+  const expected = signAdvancedOriginReceipt(origin);
+  const supplied = origin.provider_result?.receipt;
+  return Boolean(expected && typeof supplied==="string" && /^[a-f0-9]{64}$/.test(supplied) &&
+    crypto.timingSafeEqual(Buffer.from(expected,"hex"),Buffer.from(supplied,"hex")));
+}
+
 function storeOriginInput({ buffer, mimeType, filename, sha256, requestId }) {
   const token = crypto.randomBytes(24).toString("hex");
   const ext = mimeType === "image/png" ? "png" : mimeType === "image/webp" ? "webp" : "jpg";
@@ -1145,17 +1201,14 @@ async function callWinstonImage(imageUrl) {
   const startedAt = Date.now();
 
   try {
-    const response = await fetch("https://api.gowinston.ai/v2/image-detection", {
+    const response = await fetch(WINSTON_ADVANCED_ENDPOINT, {
       method: "POST",
       headers: {
         "content-type": "application/json",
         accept: "application/json",
         authorization: `Bearer ${WINSTON_TOKEN}`,
       },
-      body: JSON.stringify({
-        url: imageUrl,
-        version: WINSTON_IMAGE_VERSION,
-      }),
+      body: JSON.stringify({ image_url: imageUrl }),
       signal: controller.signal,
     });
 
@@ -1193,12 +1246,12 @@ async function performPaidScan({ imageUrl, requestId, input, token }) {
     request_id: requestId,
     provider: "WinstonAI",
     provider_status: winston.status,
-    provider_version_requested: WINSTON_IMAGE_VERSION,
+    provider_scan_type: "advanced",
     input_sha256_prefix: String(input.sha256 || "").slice(0, 12),
     input_bytes: input.bytes,
     provider_fetch_count: inputRecord?.accessCount ?? 0,
     latency_ms: winston.latencyMs,
-    credits_remaining: winston.data?.credits_remaining ?? winston.data?.data?.credits_remaining ?? null,
+    credits_remaining: winston.data?.balance ?? null,
   }));
 
   if (!winston.ok) {
@@ -1215,29 +1268,23 @@ async function performPaidScan({ imageUrl, requestId, input, token }) {
     return canonicalOriginError({
       requestId,
       confidenceState,
-      errorCode: winston.status === 504 ? "provider_timeout" : "provider_unavailable",
+      errorCode: winston.status === 504 ? "provider_timeout" : winston.status === 403 ? "provider_insufficient_credits" : "provider_unavailable",
       errorMessage: String(description),
       input,
       providerResult: {
         http_status: winston.status,
-        provider_version_requested: WINSTON_IMAGE_VERSION,
+        provider_scan_type: "advanced",
       },
       latencyMs: winston.latencyMs,
     });
   }
 
-  const normalized = normalizeWinstonOriginResponse(winston.data, {
-    requestId,
-    input,
-    latencyMs: winston.latencyMs,
-    // Official Winston v2 image-detection defines score as Human 0..100.
-    rawScoreSemantics: "human_probability",
-  });
+  const normalized = normalizeWinstonAdvancedResponse(winston.data, {requestId,input,latencyMs:winston.latencyMs});
 
   normalized.provider_result = {
     ...(normalized.provider_result || {}),
     http_status: winston.status,
-    provider_version_requested: WINSTON_IMAGE_VERSION,
+    provider_scan_type: "advanced",
     provider_fetch_count: inputRecord?.accessCount ?? 0,
   };
 
@@ -1412,9 +1459,10 @@ function validateTraceGlyphSpecification(candidate, origin = null) {
   if (!/^[a-f0-9]{64}$/.test(String(candidate.geometry_seed || ""))) return fail("glyph_spec_geometry_seed_invalid");
   const influence = candidate.visual_signal_influence;
   if (!influence || influence.kind !== "aesthetic_only") return fail("glyph_spec_visual_signal_role_invalid");
-  if (!Number.isFinite(influence.ai_probability) || influence.ai_probability < 0 || influence.ai_probability > 1) return fail("glyph_spec_visual_signal_invalid");
+  const categorical = origin?.contract_version === TRACE_ADVANCED_ORIGIN_CONTRACT_VERSION;
+  if (categorical ? influence.ai_probability !== null : (!Number.isFinite(influence.ai_probability) || influence.ai_probability < 0 || influence.ai_probability > 1)) return fail("glyph_spec_visual_signal_invalid");
   if (!Number.isFinite(influence.palette_tension) || influence.palette_tension < 0 || influence.palette_tension > 0.22) return fail("glyph_spec_palette_tension_invalid");
-  const originAi = Number(origin?.ai_probability);
+  const originAi = typeof origin?.ai_probability === "number" ? origin.ai_probability : NaN;
   if (Number.isFinite(originAi) && Math.abs(originAi - influence.ai_probability) > 0.000001) return fail("glyph_spec_origin_signal_mismatch");
   return { ok: true, version: TRACE_GLYPH_SPEC_VERSION };
 }
@@ -1784,6 +1832,7 @@ app.post("/proofs", proofPublishLimit, async (req, res) => {
       origin.analysis_available === true &&
       origin.local_fallback !== true &&
       origin.provider === "WinstonAI" &&
+      ((isValidAdvancedOrigin(origin) && verifyAdvancedOriginReceipt(origin)) || (
       origin.contract_version === TRACE_ORIGIN_CONTRACT_VERSION &&
       origin.score_semantics === TRACE_ORIGIN_SCORE_SEMANTICS &&
       Number.isFinite(aiProbability) &&
@@ -1795,7 +1844,7 @@ app.post("/proofs", proofPublishLimit, async (req, res) => {
       Math.abs((aiProbability + humanProbability) - 1) <= TRACE_ORIGIN_SCORE_TOLERANCE &&
       Number(origin.score_0_1) === aiProbability &&
       origin.classification === expectedClassification &&
-      origin.visual_class === expectedVisualClass &&
+      origin.visual_class === expectedVisualClass)) &&
       /^[a-f0-9]{64}$/.test(String(origin.input_sha256 || "")) &&
       String(origin.input_sha256) === String(proof.img_hash) &&
       String(origin.input?.server_sha256 || origin.input?.sha256 || "") === String(proof.img_hash) &&
@@ -2050,7 +2099,7 @@ h1{text-align:center;margin:0 0 8px;font-size:clamp(28px,6vw,44px)}
 </section>
 <div class="footer">Public proof registry · Private creator keys are never uploaded</div>
 </main>
-<script src="/trace-glyph-v1.js"></script>
+<script src="/trace-glyph-v1.js?v=52.advanced"></script>
 <script>
 ${PUBLIC_VERIFY_GLYPH_RUNTIME}
 const PROOF_ID=${safeId};
@@ -2107,6 +2156,12 @@ function originPresentation(origin){
   const o=origin&&typeof origin==="object"?origin:{};
   if(o.reason==="no_image"){
     return {label:"Not scanned",tone:"warn",ai:"—",human:"—",provider:"—"};
+  }
+  if(o.contract_version==="trace-origin-v2"&&o.score_semantics==="categorical_forensic_assessment"&&o.provider_result?.scan_type==="advanced"&&o.ok===true&&o.analysis_available===true&&["Human","AI-Generated"].includes(o.provider_result.label)&&["High","Moderate","Low"].includes(o.provider_result.confidence)&&["Authentic","Manipulated"].includes(o.provider_result.authenticity)){
+    const r=o.provider_result;
+    const label=r.confidence==="Low"?"Inconclusive":r.label==="Human"?"Human-leaning":r.label==="AI-Generated"?"AI-like":"Inconclusive";
+    return {label,tone:label==="Human-leaning"?"ok":label==="AI-like"?"badText":"info",ai:"—",human:"—",
+      provider:"Winston AI · Advanced Scan · "+String(r.confidence)+" confidence · "+String(r.authenticity)+" (provider assessment)"};
   }
   const explicitSemantics=o.score_semantics==="ai_probability";
   const canonical=o.contract_version==="trace-origin-v1"&&explicitSemantics;
@@ -2368,7 +2423,7 @@ function render(data,checks){
         <div class="item"><span>Human-likeness</span><b>\${originInfo.human}</b></div>
         <div class="item"><span>AI-likeness</span><b>\${originInfo.ai}</b></div>
         <div class="item full"><span>Provider</span><b>\${esc(originInfo.provider)}</b></div>
-        <div class="item note full">Visual Origin Analysis is an external probabilistic signal. Creator Proof remains the separate cryptographic identity, signature, image-hash and registry layer.</div>
+        <div class="item note full">Visual Origin Analysis is an external probabilistic signal. Advanced Scan reports a categorical assessment rather than numeric probabilities. Creator Proof remains the separate cryptographic identity, signature, image-hash and registry layer.</div>
       </div>
     </section>
     <section class="verifySection">
@@ -4407,7 +4462,7 @@ app.get("/health", (req, res) => {
 
   return res.json({
     ok: true,
-    build: "trace-v51.26-mindprint-v2",
+    build: "trace-v52-advanced-origin",
     ts: Date.now(),
     frontend_found: fs.existsSync(indexPath),
     glyph_engine_found: fs.existsSync(glyphEnginePath),
@@ -4425,9 +4480,10 @@ app.get("/health", (req, res) => {
     supabase_auth_key_source: typeof SUPABASE_AUTH_KEY_SOURCE !== "undefined" ? SUPABASE_AUTH_KEY_SOURCE : "missing",
     supabase_auth_key_kind: classifySupabaseKey(SUPABASE_AUTH_KEY),
     scanner_configured: Boolean(WINSTON_TOKEN),
-    origin_contract_version: TRACE_ORIGIN_CONTRACT_VERSION,
-    origin_score_semantics: TRACE_ORIGIN_SCORE_SEMANTICS,
-    winston_image_version: WINSTON_IMAGE_VERSION,
+    origin_contract_version: TRACE_ADVANCED_ORIGIN_CONTRACT_VERSION,
+    origin_score_semantics: TRACE_ADVANCED_ORIGIN_SEMANTICS,
+    winston_scan_type: "advanced",
+    winston_scan_cost_credits: 500,
     origin_provider_fetch_base: cleanEnvValue(process.env.TRACE_ORIGIN_FETCH_BASE_URL || process.env.RENDER_EXTERNAL_URL || (process.env.RENDER_EXTERNAL_HOSTNAME ? `https://${process.env.RENDER_EXTERNAL_HOSTNAME}` : "request-origin")),
     origin_inputs_active: originInputStore.size,
     origin_idempotency_records: originRequestResults.size,
@@ -4475,6 +4531,7 @@ async function originAnalyzeHandler(req, res) {
   );
   const ip = clientIp(req);
   let concurrencyReserved = false;
+  let ownsInflight = false;
   let inputToken = null;
 
   try {
@@ -4634,6 +4691,12 @@ async function originAnalyzeHandler(req, res) {
         };
       }
 
+      if (result.ok) {
+        const receipt = signAdvancedOriginReceipt(result);
+        if (!receipt) return {httpStatus:503,result:canonicalOriginError({requestId,input,
+          confidenceState:"provider_unavailable",errorCode:"origin_receipt_unavailable",errorMessage:"Origin Scan receipt could not be issued"})};
+        result.provider_result.receipt = receipt;
+      }
       const httpStatus = result.ok
         ? 200
         : result.confidence_state === "input_integrity_mismatch"
@@ -4647,6 +4710,7 @@ async function originAnalyzeHandler(req, res) {
     })();
 
     originInflightRequests.set(requestId, { sha256: serverHash, promise: scanPromise });
+    ownsInflight = true;
     const completed = await scanPromise;
 
     originRequestResults.set(requestId, {
@@ -4693,7 +4757,7 @@ async function originAnalyzeHandler(req, res) {
       } : null,
     }));
   } finally {
-    originInflightRequests.delete(requestId);
+    if (ownsInflight) originInflightRequests.delete(requestId);
     if (concurrencyReserved) releaseConcurrencySlot();
     if (inputToken) deleteOriginInputLater(inputToken);
   }
@@ -4840,6 +4904,34 @@ function runOriginNormalizationTests() {
   check("Conflicting Human and AI values", { human_probability: 0.95, ai_probability: 0.80 }, { ok: false, error_code: "provider_score_conflict" });
   check("Complementary Human and AI values", { human_probability: 0.95, ai_probability: 0.05 }, { ai: 0.05, human: 0.95 });
 
+  const report={status:200,label:"Human",confidence:"High",authenticity:"Authentic",tool_used:["classify_image","extract_metadata","ela_image"],tools_used_analysis:[{id:"extract_metadata",result:{private:"never publish"}},{id:"ela_image",result:"https://private.example/temporary"}]};
+  const advanced=normalizeWinstonAdvancedResponse(report,{requestId:"advanced-test-id",input});
+  assert.equal(advanced.ok,true);
+  assert.equal(advanced.contract_version,"trace-origin-v2");
+  assert.equal(advanced.ai_probability,null);
+  assert.equal(advanced.human_probability,null);
+  assert.equal(advanced.classification,"human_leaning");
+  assert.ok(!JSON.stringify(advanced).includes("private.example"));
+  assert.ok(!JSON.stringify(advanced).includes("never publish"));
+  assert.equal(normalizeWinstonAdvancedResponse({...report,confidence:"Low"}).classification,"inconclusive");
+  assert.equal(normalizeWinstonAdvancedResponse({...report,label:"AI-Generated"}).classification,"ai_like");
+  assert.equal(normalizeWinstonAdvancedResponse({...report,status:500}).ok,false);
+  assert.equal(normalizeWinstonAdvancedResponse({score:100}).ok,false);
+  assert.equal(isValidAdvancedOrigin({...advanced,score_0_1:null,visual_class:"human"}),true);
+  assert.equal(isValidAdvancedOrigin({...advanced,ai_probability:0,score_0_1:0,visual_class:"human"}),false);
+  const previousReceiptSecret=process.env.TRACE_ORIGIN_ATTESTATION_SECRET;
+  process.env.TRACE_ORIGIN_ATTESTATION_SECRET="test-only-secret";
+  try{
+    advanced.provider_result.receipt=signAdvancedOriginReceipt(advanced);
+    assert.ok(verifyAdvancedOriginReceipt(advanced));
+    assert.equal(verifyAdvancedOriginReceipt({...advanced,input:{...input,server_sha256:"b".repeat(64)}}),false);
+    assert.equal(verifyAdvancedOriginReceipt({...advanced,provider_result:{...advanced.provider_result,confidence:"Low"}}),false);
+  }finally{
+    if(previousReceiptSecret===undefined) delete process.env.TRACE_ORIGIN_ATTESTATION_SECRET;
+    else process.env.TRACE_ORIGIN_ATTESTATION_SECRET=previousReceiptSecret;
+  }
+  results.push({name:"Advanced Scan categorical contract, receipt and privacy",ok:true});
+
   const bytes = Buffer.from("TRACE repeatability fixture", "utf8");
   const hashOne = sha256HexBuffer(bytes);
   const hashTwo = sha256HexBuffer(Buffer.from(bytes));
@@ -4958,7 +5050,7 @@ function runGlyphSpecificationTests() {
   });
   pass("Public verification uses the shared signed specification engine", () => {
     const page = verifyPageHtml("a".repeat(64));
-    assert.match(page, /<script src="\/trace-glyph-v1\.js"><\/script>/);
+    assert.match(page, /<script src="\/trace-glyph-v1\.js(?:\?[^"]*)?"><\/script>/);
     assert.match(page, /proof\?\.glyph_spec\?\.version===\"trace-glyph-v1\"/);
   });
   pass("Reduced motion disables animation without changing geometry", () => {
@@ -5020,7 +5112,7 @@ if (ORIGIN_TEST_MODE || GLYPH_TEST_MODE) {
     const glyph = runGlyphSpecificationTests();
     const report = {
       ok: true,
-      build: "trace-v51.26-mindprint-v2",
+      build: "trace-v52-advanced-origin",
       tests_passed: Number(origin?.tests_passed || 0) + Number(glyph.tests_passed || 0),
       origin,
       glyph,
@@ -5030,7 +5122,7 @@ if (ORIGIN_TEST_MODE || GLYPH_TEST_MODE) {
   } catch (error) {
     console.error(JSON.stringify({
       ok: false,
-      build: "trace-v51.26-mindprint-v2",
+      build: "trace-v52-advanced-origin",
       error: error?.stack || String(error),
     }, null, 2));
     process.exitCode = 1;
@@ -5046,9 +5138,10 @@ if (ORIGIN_TEST_MODE || GLYPH_TEST_MODE) {
       burst_limit_per_ip: CONFIG.burstLimitPerIp,
       max_concurrent_scans: CONFIG.maxConcurrentScans,
       max_image_mb: Math.floor(CONFIG.maxImageBytes / (1024 * 1024)),
-      origin_contract_version: TRACE_ORIGIN_CONTRACT_VERSION,
-      origin_score_semantics: TRACE_ORIGIN_SCORE_SEMANTICS,
-      winston_image_version: WINSTON_IMAGE_VERSION,
+      origin_contract_version: TRACE_ADVANCED_ORIGIN_CONTRACT_VERSION,
+      origin_score_semantics: TRACE_ADVANCED_ORIGIN_SEMANTICS,
+      winston_scan_type: "advanced",
+      winston_scan_cost_credits: 500,
       proof_registry_configured: PROOF_REGISTRY_CONFIGURED,
       proof_registry_url_source: SUPABASE_URL_SOURCE,
       proof_registry_key_source: SUPABASE_KEY_SOURCE,

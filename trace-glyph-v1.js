@@ -111,7 +111,7 @@
       clean(inputs.proof_id||inputs.badge_key||inputs.badge_id),
       rawHex(inputs.glyph_seed)||clean(inputs.glyph_seed),
       normalizeStyle(inputs.style||inputs.glyph_style),
-      round(clamp01(inputs.ai_probability),6)
+      inputs.ai_probability===null?"categorical":round(clamp01(inputs.ai_probability),6)
     ].join("|");
   }
 
@@ -145,7 +145,7 @@
       geometry_seed:geometrySeed,
       visual_signal_influence:Object.freeze({
         kind:"aesthetic_only",
-        ai_probability:round(clamp01(candidate.visual_signal_influence?.ai_probability),6),
+        ai_probability:candidate.visual_signal_influence?.ai_probability===null?null:round(clamp01(candidate.visual_signal_influence?.ai_probability),6),
         palette_tension:round(clamp(candidate.visual_signal_influence?.palette_tension,0,0.22),4)
       })
     });
@@ -161,7 +161,7 @@
     const motionOptions=STYLE_MOTIONS[style];
     const complexities=["minimal","structured","layered","complex"];
     const complexity=complexities[byteAt(geometrySeed,2)%complexities.length];
-    const aiProbability=clamp01(inputs.ai_probability);
+    const aiProbability=inputs.ai_probability===null?null:clamp01(inputs.ai_probability);
     const spec={
       version:VERSION,
       renderer_version:RENDERER_V7,
@@ -180,8 +180,8 @@
       geometry_seed:geometrySeed,
       visual_signal_influence:{
         kind:"aesthetic_only",
-        ai_probability:round(aiProbability,6),
-        palette_tension:round(aiProbability*0.18,4)
+        ai_probability:aiProbability===null?null:round(aiProbability,6),
+        palette_tension:aiProbability===null?0.09:round(aiProbability*0.18,4)
       }
     };
     return normalizeGlyphSpecification(spec);

@@ -96,3 +96,35 @@ assert.equal('local_features' in publicMp,false,'Private timing features leaked 
 assert.equal(JSON.stringify(publicMp).includes('121'),false,'Raw keystroke timing leaked into public Mindprint record');
 
 console.log(`TRACE static tests passed: ${inlineCount} inline scripts, ${Object.keys(api.STYLES).length} renderer families, Mindprint V2 commitments, profile determinism and active contracts.`);
+
+// Exercise the actual browser origin helpers without initializing auth or making a paid request.
+const originStart=index.indexOf('const TRACE_ORIGIN_CONTRACT_VERSION =');
+const originEnd=index.indexOf('function traceHumanProvenance(',originStart);
+const presentationStart=index.indexOf('function traceHumanProvenance(',originEnd);
+const presentationEnd=index.indexOf('function traceProofPresentation(',presentationStart);
+const originSandbox={console};
+vm.runInNewContext(index.slice(originStart,originEnd)+index.slice(presentationStart,presentationEnd),originSandbox);
+const testHash='e'.repeat(64);
+const advancedResponse={ok:true,provider:'WinstonAI',contract_version:'trace-origin-v2',
+  score_semantics:'categorical_forensic_assessment',ai_probability:null,human_probability:null,
+  classification:'human_leaning',confidence_state:'available',request_id:'advanced-test-id',
+  input:{server_sha256:testHash,hash_match:true},
+  provider_result:{scan_type:'advanced',label:'Human',confidence:'High',authenticity:'Authentic',receipt:'a'.repeat(64),tools:['classify_image','extract_metadata']}};
+const normalized=originSandbox.normalizeTraceOriginContract(advancedResponse,{client_sha256:testHash});
+assert.equal(normalized.score_0_1,null);
+assert.equal(originSandbox.traceOriginClass(normalized),'human');
+const info=originSandbox.traceOriginPresentation(normalized,null);
+assert.equal(info.analysisAvailable,true);
+assert.equal(info.advanced,true);
+assert.equal(info.humanScoreText,'—');
+assert.match(info.summaryLabel,/Advanced Scan/);
+assert.throws(()=>originSandbox.normalizeTraceOriginContract({...advancedResponse,ai_probability:0},{client_sha256:testHash}));
+assert.throws(()=>originSandbox.normalizeTraceOriginContract({...advancedResponse,contract_version:'trace-origin-v1'},{client_sha256:testHash}));
+assert.throws(()=>originSandbox.normalizeTraceOriginContract(advancedResponse,{client_sha256:'f'.repeat(64)}));
+assert.equal(originSandbox.traceOriginClass({contract_version:'trace-origin-v1',score_semantics:'ai_probability',ai_probability:.12,human_probability:.88,analysis_available:true,ok:true}),'human');
+const categoricalGlyph=api.createGlyphSpecification({creator_id:'test',glyph_seed:'a'.repeat(64),ai_probability:null});
+assert.equal(categoricalGlyph.visual_signal_influence.ai_probability,null);
+assert.match(api.renderGlyphFromSpecification(categoricalGlyph,{mode:'badge',width:200,height:200}),/<svg/i);
+assert.match(server,/https:\/\/api\.gowinston\.ai\/v2\/advanced-image-detection/);
+assert.match(server,/JSON\.stringify\(\{ image_url: imageUrl \}\)/);
+console.log('Advanced origin frontend, legacy presentation and categorical glyph tests passed.');
