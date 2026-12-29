@@ -49,7 +49,9 @@ function nodeFetchIpv4(input, init = {}) {
             if (Array.isArray(value)) value.forEach((item) => responseHeaders.append(key, item));
             else if (value !== undefined) responseHeaders.set(key, String(value));
           }
-          resolve(new Response(Buffer.concat(chunks), {
+          // Fetch forbids bodies (even empty buffers) on these HTTP statuses.
+          const responseBody = method === "HEAD" || [204, 205, 304].includes(response.statusCode) ? null : Buffer.concat(chunks);
+          resolve(new Response(responseBody, {
             status: response.statusCode || 500,
             statusText: response.statusMessage || "",
             headers: responseHeaders,
@@ -559,6 +561,11 @@ app.get("/", (req, res) => {
 
   res.setHeader("Cache-Control", "no-store");
   return res.sendFile(indexPath);
+});
+
+app.get("/privacy", (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  return res.sendFile(path.join(__dirname, "privacy.html"));
 });
 
 app.get("/trace-glyph-v1.js", (req, res) => {
@@ -3359,6 +3366,40 @@ app.get("/api/auth/me", async (req, res) => {
   } catch (error) {
     return sendSocialError(res, error);
   }
+});
+
+// Account-deletion requests are durable, explicit and re-authenticated. This
+// feature is opt-in until the migration and owner-operated deletion process
+// (including artwork storage, linked proofs, and Winston reports) are verified.
+const ACCOUNT_DELETION_ENABLED = process.env.TRACE_ACCOUNT_DELETION_ENABLED === "true";
+const ACCOUNT_DELETION_DAYS = envInt("TRACE_ACCOUNT_DELETION_DAYS", 30, 1, 30);
+const deletionRequestLimit = makeMemoryLimiter({windowMs:15*60*1000,max:6,keyPrefix:"account-deletion"});
+app.post("/api/account/deletion-requests", deletionRequestLimit, async (req,res)=>{
+  res.setHeader("Cache-Control", "no-store");
+  try{
+    if(!SOCIAL_ADMIN_CONFIGURED || !ACCOUNT_DELETION_ENABLED)
+      return res.status(503).json({ok:false,error:"Account deletion requests are not enabled for this deployment."});
+    const {user} = await socialAuthContext(req);
+    const password=String(req.body?.password||"");
+    if(req.body?.confirm !== "DELETE" || !password || password.length>128)
+      return res.status(400).json({ok:false,error:"Enter your current password and type DELETE to confirm."});
+    try{
+      const verified=await supabasePasswordLogin(user.email,password);
+      if(verified.user.id!==user.id) return res.status(403).json({ok:false,error:"Account confirmation failed."});
+    }catch(error){
+      if(isSupabaseNetworkFailure(error)) throw error;
+      return res.status(403).json({ok:false,error:"Account confirmation failed. Check your password."});
+    }
+    const requested={user_id:user.id,request_id:crypto.randomUUID()};
+    const {error:insertError}=await supabaseAdmin.from("trace_account_deletion_requests")
+      .upsert(requested,{onConflict:"user_id",ignoreDuplicates:true});
+    if(insertError) throw proofRegistryError("Deletion request could not be recorded",insertError);
+    const {data,error}=await supabaseAdmin.from("trace_account_deletion_requests")
+      .select("request_id,status,requested_at").eq("user_id",user.id).single();
+    if(error || !data?.request_id) throw proofRegistryError("Deletion request could not be verified",error);
+    return res.status(202).json({ok:true,status:data.status,request_id:data.request_id,
+      requested_at:data.requested_at,complete_within_days:ACCOUNT_DELETION_DAYS});
+  }catch(error){return sendSocialError(res,error);}
 });
 
 app.patch("/api/profile", socialWriteLimit, async (req, res) => {

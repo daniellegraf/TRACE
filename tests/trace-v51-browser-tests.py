@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 with sync_playwright() as p:
-    installed_chromium = '/usr/bin/chromium' if Path('/usr/bin/chromium').exists() else None
+    installed_chromium = '/usr/bin/chromium' if Path('/usr/lib/chromium/chromium').exists() else None
     browser = p.chromium.launch(
         headless=True,
         executable_path=os.environ.get('CHROMIUM_BIN') or installed_chromium,

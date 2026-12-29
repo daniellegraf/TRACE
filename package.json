@@ -9,11 +9,11 @@
   },
   "scripts": {
     "start": "node server.js",
-    "test": "node tests/trace-v51-static-tests.mjs && node server.js --test-origin && node tests/trace-advanced-origin-http.mjs",
+    "test": "node tests/trace-v51-static-tests.mjs && node server.js --test-origin && node tests/trace-advanced-origin-http.mjs && node tests/trace-release-privacy.mjs && node tests/trace-account-deletion-http.mjs",
     "test:static": "node tests/trace-v51-static-tests.mjs",
     "test:origin": "node server.js --test-origin",
     "test:glyph": "node server.js --test-glyph",
-    "test:browser": "python tests/trace-v51-browser-tests.py",
+    "test:browser": "python tests/trace-v51-browser-tests.py && python tests/trace-release-browser-tests.py",
     "test:all": "npm test && npm run test:browser"
   },
   "dependencies": {

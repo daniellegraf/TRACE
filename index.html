@@ -2038,13 +2038,15 @@ svg.glyph3d.trace-reward-paused>g.motion{animation-play-state:paused!important}.
             </div>
           </div>
           <label class="upload-drop">
-            <input id="app_file_img" type="file" accept="image/*">
+            <input id="app_file_img" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp">
             <span class="upload-icon">＋</span>
             <strong>Upload artwork</strong>
             <em id="app_file_name">No image selected</em>
           </label>
           <div id="app_image_preview" class="app-image-preview is-empty">Artwork preview</div>
           <div id="app_file_meta" class="trace-file-meta is-empty" aria-live="polite"></div>
+          <p class="trace-expiry-help">Use a JPEG, PNG or WebP original. On iPhone, export HEIC files as JPEG before choosing them.</p>
+          <p class="trace-expiry-help">TRACE runs Winston AI Advanced Scan, which receives the original image, including any embedded metadata, only after you confirm. <a href="/privacy" target="_blank" rel="noopener noreferrer">Read the data disclosure</a>.</p>
         </div>
 
         <div class="flow-card" id="app_step_mindprint">
@@ -2108,7 +2110,7 @@ svg.glyph3d.trace-reward-paused>g.motion{animation-play-state:paused!important}.
         <div class="flow-card action-card" id="app_step_create">
           <div>
             <h2>Create Badge</h2>
-            <p>Generates the Trace glyph, signs the badge and runs the origin scan at the correct point in the flow.</p>
+            <p>Generates the TRACE glyph, signs the badge and runs the origin scan after your permission. Creating a public proof may make your artwork and signed proof details visible to others. The origin assessment is not proof of human authorship.</p>
           </div>
           <button id="app_create_badge" class="app-primary" type="button">Create Badge</button>
           <div id="app_status" class="app-status">Ready when artwork and mindprint are added.</div>
@@ -2254,7 +2256,7 @@ svg.glyph3d.trace-reward-paused>g.motion{animation-play-state:paused!important}.
 
         <div style="height:10px"></div>
         <div class="cardTitle" style="font-size:13px">Attach image (optional)</div>
-        <input id="file_img" type="file" accept="image/*"/>
+        <input id="file_img" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"/>
         <div class="hint" id="img_hint">No image selected.</div>
 
         <div style="height:10px"></div>
@@ -4599,6 +4601,23 @@ $("#file_img").addEventListener("change", ()=>{
   $("#origin_out").textContent = "Not analyzed yet.";
 });
 
+async function traceFileMatchesProof(file,proof){
+  try{
+    if(!(file instanceof File))return false;
+    const expected=traceRawSha256Hex(proof?.img_hash||"");
+    return Boolean(expected&&expected===traceRawSha256Hex(await sha256Hex(new Uint8Array(await file.arrayBuffer()))));
+  }catch{return false;}
+}
+
+function traceAskOriginPermission(){
+  // Require a fresh, explicit choice for each request before the original
+  // image (including EXIF/C2PA data) leaves the device. Never store consent.
+  // Native WKWebView hosts must implement confirm or fail closed.
+  try{
+    return window.confirm("Allow Winston AI Advanced Scan for this artwork? TRACE will send the original image, including any embedded metadata such as location or device details, to Winston AI, a third-party AI provider. Winston AI may retain the image and report under its privacy policy. Its classification is an estimate, not proof of authorship. Choose OK to allow this scan, or Cancel to stop without uploading.");
+  }catch{return false;}
+}
+
 async function attemptWinstonAI(file){
   if(!(file instanceof File)){
     const result = {
@@ -4613,6 +4632,14 @@ async function attemptWinstonAI(file){
     return result;
   }
 
+  if(!["image/jpeg","image/png","image/webp"].includes(String(file.type||"").toLowerCase())){
+    return {ok:false,analysis_available:false,reason:"unsupported_image_type",
+      detail:"Choose a JPEG, PNG or WebP original. On iPhone, export HEIC as JPEG first.",local_fallback:false};
+  }
+  if(!traceAskOriginPermission()){
+    return {ok:false,analysis_available:false,reason:"origin_consent_declined",
+      detail:"Permission declined. The artwork was not uploaded to Winston AI.",local_fallback:false};
+  }
   const requestId = traceOriginRequestId();
   let clientHash = "";
   try{
@@ -5675,7 +5702,8 @@ $("#btn_analyze").addEventListener("click", async ()=>{
 
   $("#origin_out").textContent = "Preparing origin scan…";
   document.dispatchEvent(new CustomEvent("trace:badge-stage", {detail:{stage:"origin-scan"}}));
-  const origin = await attemptWinstonAI(selectedImageFile);
+  const scannedOriginal = selectedImageFile;
+  const origin = await attemptWinstonAI(scannedOriginal);
 
   // A real TRACE badge must never claim a completed proof flow when the visual
   // analysis did not run. Signed badges fail closed here before hashing,
@@ -5691,6 +5719,9 @@ $("#btn_analyze").addEventListener("click", async ()=>{
     throw new Error(`Visual analysis failed${why}${detail}. No badge or proof was created.`);
   }
 
+  if(!scannedOriginal || selectedImageFile !== scannedOriginal){
+    throw new Error("The selected artwork changed during analysis. No badge was created; choose Create Badge again.");
+  }
   traceApplyOriginClassification(origin);
 
   // Creator Proof and Visual Origin Analysis are separate layers. The origin
@@ -5716,13 +5747,14 @@ $("#btn_analyze").addEventListener("click", async ()=>{
   if(!/^[a-f0-9]{64}$/.test(imgHash)){
     throw new Error("Origin Scan did not return a valid artwork hash. Badge not created.");
   }
-  if(selectedImageFile){
-    const ab = await selectedImageFile.arrayBuffer();
+  if(scannedOriginal){
+    const ab = await scannedOriginal.arrayBuffer();
     const proofHash = traceRawSha256Hex(await sha256Hex(new Uint8Array(ab)));
     if(!proofHash || proofHash !== imgHash){
       throw new Error("Input integrity mismatch. The analyzed image and proof image differ. Badge not created.");
     }
-    try{ baseImgDataUrl = await fileToDataUrl(selectedImageFile); }catch(e){}
+    try{ baseImgDataUrl = await fileToDataUrl(scannedOriginal); }catch(e){}
+    if(selectedImageFile !== scannedOriginal) throw new Error("The selected artwork changed during analysis. No badge was created.");
   }
 
   // glyph seed combines: creatorId + profileMP + badgeMP + imgHash + origin score
@@ -5859,7 +5891,8 @@ if(baseImgDataUrl) base.img_data_url = baseImgDataUrl;
     pub_jwk: pubJwk
   };
 
-  // save in memory
+  // save in memory only if the selected artwork still matches the scan.
+  if(selectedImageFile !== scannedOriginal) throw new Error("The selected artwork changed during signing. No badge was saved.");
   lastProof = proof;
   if(typeof __clearShareArtifactState === "function") __clearShareArtifactState();
   storeLast(proof, null);
@@ -6850,8 +6883,9 @@ document.addEventListener("DOMContentLoaded",()=>{
     if(direct) return direct;
 
     try{
-      if(selectedImageFile){
-        const fileUrl = await fileToDataUrl(selectedImageFile);
+      const fallbackFile=selectedImageFile;
+      if(await traceFileMatchesProof(fallbackFile,proof)){
+        const fileUrl = await fileToDataUrl(fallbackFile);
         if(traceIsRenderableImageSource(fileUrl)) return fileUrl;
       }
     }catch(e){}
@@ -11545,7 +11579,34 @@ The signed Creator Proof is not rewritten or deleted. Its historical verificatio
   async function createCollection(){if(!requireAuth())return;buildGenericModal();const modal=$("#trace_social_generic_modal"),title=$("#trace_generic_title"),sub=$("#trace_generic_sub"),body=$("#trace_generic_body");title.textContent="Create collection";sub.textContent="Organize a creative period without changing any signed proof.";body.innerHTML=`<form id="trace_collection_form" class="trace-social-form"><label><span>Name</span><input id="trace_collection_name" maxlength="80" required placeholder="Night Studies"></label><label><span>Period name <small>(optional)</small></span><input id="trace_collection_period" maxlength="80" placeholder="Sketchbook period"></label><label><span>Year <small>(optional)</small></span><input id="trace_collection_year" type="number" min="1900" max="2200" inputmode="numeric"></label><label><span>Description</span><textarea id="trace_collection_description" maxlength="500"></textarea></label><label style="display:flex;grid-template-columns:auto 1fr;align-items:center"><input id="trace_collection_public" type="checkbox" style="width:auto"><span style="text-transform:none">Public collection</span></label><button class="trace-social-btn primary" type="submit">Create collection</button></form><div id="trace_collection_status" class="trace-social-form-status"></div>`;modal.classList.add("show");}
   async function addToCollection(workId){if(!requireAuth())return;buildGenericModal();const modal=$("#trace_social_generic_modal"),title=$("#trace_generic_title"),sub=$("#trace_generic_sub"),body=$("#trace_generic_body");title.textContent="Add to collection";sub.textContent="Choose one of your collections.";body.innerHTML='<div class="trace-social-loading">Loading…</div>';modal.classList.add("show");try{const data=await api("/api/collections?owner_id="+encodeURIComponent(state.profile.id));body.innerHTML=data.collections.length?`<div class="trace-profile-onboarding">${data.collections.map(c=>`<button class="trace-social-btn" data-collection-add="${attr(c.id)}" data-work-id="${attr(workId)}">${esc(c.name)} · ${c.is_public?"Public":"Private"}</button>`).join("")}</div><button class="trace-social-btn" style="margin-top:12px" data-create-collection>Create new collection</button>`:emptyState("No collections yet","Create one first.",'data-create-collection',"Create collection");}catch(error){body.innerHTML=`<div class="trace-social-error">${esc(error.message)}</div>`}}
 
-  async function editProfile(){if(!requireAuth())return;const p=state.profile;buildGenericModal();const modal=$("#trace_social_generic_modal"),title=$("#trace_generic_title"),sub=$("#trace_generic_sub"),body=$("#trace_generic_body");title.textContent="Edit creator profile";sub.textContent="Public identity, creator fields, privacy and glyph preference.";body.innerHTML=`<form id="trace_profile_edit_form" class="trace-social-form"><label><span>Display name</span><input id="edit_display_name" value="${attr(p.display_name||"")}" maxlength="80"></label><label><span>Short bio</span><textarea id="edit_bio" maxlength="500">${esc(p.bio||"")}</textarea></label><label><span>Location</span><input id="edit_location" value="${attr(p.location||"")}" maxlength="100"></label><label><span>Website</span><input id="edit_website" value="${attr(p.website||"")}" placeholder="https://"></label><label><span>Profile image</span><input id="edit_avatar_file" type="file" accept="image/jpeg,image/png,image/webp"><small class="trace-social-muted">Upload a new image, or keep the current one.</small></label><label><span>Profile image URL</span><input id="edit_avatar" value="${attr(p.avatar_url||"")}" placeholder="https://"></label><label><span>Creator fields</span><input id="edit_fields" value="${attr((p.creator_fields||[]).join(", "))}" placeholder="digital illustration, photography"></label><label><span>Preferred glyph style</span><select id="edit_glyph_style">${Object.entries(styleNames).map(([k,v])=>`<option value="${k}" ${p.glyph_style===k?"selected":""}>${v}</option>`).join("")}</select></label><label style="display:flex;grid-template-columns:auto 1fr;align-items:center"><input id="edit_public_profile" type="checkbox" style="width:auto" ${p.public_profile?"checked":""}><span style="text-transform:none">Public profile</span></label><label style="display:flex;grid-template-columns:auto 1fr;align-items:center"><input id="edit_show_followers" type="checkbox" style="width:auto" ${p.show_follower_count?"checked":""}><span style="text-transform:none">Show follower count</span></label><label style="display:flex;grid-template-columns:auto 1fr;align-items:center"><input id="edit_show_stats" type="checkbox" style="width:auto" ${p.show_activity_stats?"checked":""}><span style="text-transform:none">Show activity statistics</span></label><label style="display:flex;grid-template-columns:auto 1fr;align-items:center"><input id="edit_mindprint" type="checkbox" style="width:auto" ${p.profile_mindprint_active?"checked":""}><span style="text-transform:none">Profile Mindprint active</span></label><button class="trace-social-btn primary" type="submit">Save profile</button></form><div id="trace_profile_edit_status" class="trace-social-form-status"></div>`;modal.classList.add("show");}
+  async function editProfile(){if(!requireAuth())return;const p=state.profile;buildGenericModal();const modal=$("#trace_social_generic_modal"),title=$("#trace_generic_title"),sub=$("#trace_generic_sub"),body=$("#trace_generic_body");title.textContent="Edit creator profile";sub.textContent="Public identity, creator fields, privacy and glyph preference.";body.innerHTML=`<form id="trace_profile_edit_form" class="trace-social-form"><label><span>Display name</span><input id="edit_display_name" value="${attr(p.display_name||"")}" maxlength="80"></label><label><span>Short bio</span><textarea id="edit_bio" maxlength="500">${esc(p.bio||"")}</textarea></label><label><span>Location</span><input id="edit_location" value="${attr(p.location||"")}" maxlength="100"></label><label><span>Website</span><input id="edit_website" value="${attr(p.website||"")}" placeholder="https://"></label><label><span>Profile image</span><input id="edit_avatar_file" type="file" accept="image/jpeg,image/png,image/webp"><small class="trace-social-muted">Upload a new image, or keep the current one.</small></label><label><span>Profile image URL</span><input id="edit_avatar" value="${attr(p.avatar_url||"")}" placeholder="https://"></label><label><span>Creator fields</span><input id="edit_fields" value="${attr((p.creator_fields||[]).join(", "))}" placeholder="digital illustration, photography"></label><label><span>Preferred glyph style</span><select id="edit_glyph_style">${Object.entries(styleNames).map(([k,v])=>`<option value="${k}" ${p.glyph_style===k?"selected":""}>${v}</option>`).join("")}</select></label><label style="display:flex;grid-template-columns:auto 1fr;align-items:center"><input id="edit_public_profile" type="checkbox" style="width:auto" ${p.public_profile?"checked":""}><span style="text-transform:none">Public profile</span></label><label style="display:flex;grid-template-columns:auto 1fr;align-items:center"><input id="edit_show_followers" type="checkbox" style="width:auto" ${p.show_follower_count?"checked":""}><span style="text-transform:none">Show follower count</span></label><label style="display:flex;grid-template-columns:auto 1fr;align-items:center"><input id="edit_show_stats" type="checkbox" style="width:auto" ${p.show_activity_stats?"checked":""}><span style="text-transform:none">Show activity statistics</span></label><label style="display:flex;grid-template-columns:auto 1fr;align-items:center"><input id="edit_mindprint" type="checkbox" style="width:auto" ${p.profile_mindprint_active?"checked":""}><span style="text-transform:none">Profile Mindprint active</span></label><button class="trace-social-btn primary" type="submit">Save profile</button></form><div id="trace_profile_edit_status" class="trace-social-form-status"></div><p><a href="/privacy" target="_blank" rel="noopener noreferrer">Data disclosure</a></p><button id="trace_request_account_deletion" type="button" class="trace-social-btn">Delete account</button>`;modal.classList.add("show");$("#trace_request_account_deletion")?.addEventListener("click",requestAccountDeletion);}
+
+  function requestAccountDeletion(){
+    if(!requireAuth())return;
+    const modal=$("#trace_social_generic_modal"),body=$("#trace_generic_body");
+    $("#trace_generic_title").textContent="Delete account";
+    $("#trace_generic_sub").textContent="Request permanent deletion of your creator account and associated data.";
+    body.innerHTML=`<form id="trace_delete_account_form" class="trace-social-form">
+      <p>Deletion is permanent. Save an encrypted backup of any local signing material or proof history you need. Published copies already held by others may remain outside TRACE's control. This initiates account deletion; it does not immediately delete your local vault or signed records.</p>
+      <label><span>Current account password</span><input name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
+      <label><span>Type DELETE to confirm</span><input name="confirm" autocomplete="off" required></label>
+      <button class="trace-social-btn primary" type="submit">Request account deletion</button>
+      <div id="trace_delete_account_status" class="trace-social-form-status" role="status" aria-live="polite"></div></form>`;
+    modal.classList.add("show");
+    const form=$("#trace_delete_account_form"),status=$("#trace_delete_account_status");
+    form.addEventListener("submit",async event=>{
+      event.preventDefault();
+      const password=form.elements.password.value,confirm=form.elements.confirm.value;
+      if(confirm!=="DELETE"||!password){status.textContent="Enter your current password and type DELETE.";return;}
+      const button=form.querySelector("button");button.disabled=true;
+      try{
+        const result=await api("/api/account/deletion-requests",{method:"POST",body:JSON.stringify({password,confirm})});
+        form.elements.password.value="";form.elements.confirm.value="";
+        status.textContent=`Deletion request recorded. Reference: ${result.request_id}. Expected completion within ${result.complete_within_days} days. Keep this reference for your records.`;
+      }catch(error){form.elements.password.value="";status.textContent=error.message||"Unable to record request. Try again later.";}
+      finally{button.disabled=false;}
+    });
+  }
 
   function requireAuth(mode="login"){if(isAuthed())return true;openAuth(mode);return false}
   async function toggleFollow(button){if(!requireAuth())return;const id=button.dataset.followId,following=button.dataset.following==="1";try{await api("/api/follows/"+encodeURIComponent(id),{method:following?"DELETE":"POST"});button.dataset.following=following?"0":"1";button.textContent=following?"Follow":"Following";button.classList.toggle("active",!following);toast(following?"Creator unfollowed":"Creator followed");if(state.currentCreator?.id===id)state.currentCreator.is_following=!following;}catch(error){toast(error.message,true)}}
@@ -11557,7 +11618,7 @@ The signed Creator Proof is not rewritten or deleted. Its historical verificatio
   async function uploadArtwork(file){if(!file)return "";const fd=new FormData();fd.append("image",file,file.name||"trace-artwork.jpg");const data=await api("/api/uploads/artwork",{method:"POST",body:fd});return data.url||""}
   async function publishProofToSocial(proof,options={}){
     if(!proof||!isAuthed()||!state.deviceKeyLinked)return null;const id=proofId(proof);if(!id||state.publishing.has(id))return null;state.publishing.add(id);
-    try{let file=options.file||null;if(!file&&typeof selectedImageFile!=="undefined")file=selectedImageFile;if(!file){const source=proof.img_data_url||proof.img_preview_url||proof.thumb_data_url||"";if(/^data:image\//.test(source))file=dataUrlToFile(source,`trace-${id.slice(0,12)}.jpg`);}let artworkUrl="";if(file)artworkUrl=await uploadArtwork(file);const title=(options.title||proof.payload_text||"Untitled work").split(/\r?\n/)[0].slice(0,140);const caption=options.caption??$("#app_badge_mp")?.value??"";const result=await api("/api/works",{method:"POST",body:JSON.stringify({proof_id:id,title,caption,artwork_url:artworkUrl,thumbnail_url:artworkUrl,glyph_style:proof.glyph_style||"spiro_flow",is_public:true})});toast(result.already_published?"Proof already linked to creator profile":"Published to your creator profile");document.dispatchEvent(new CustomEvent("trace:social-work-published",{detail:{proof,work:result.work}}));traceProfileHistoryChanged(profileHandle());document.dispatchEvent(new CustomEvent("trace:proof-published",{detail:{proof,work:result.work}}));refreshNotificationBadge();return result.work;}catch(error){toast("Proof created, but social publishing failed: "+error.message,true);return null}finally{state.publishing.delete(id)}}
+    try{let file=options.file||null;if(!file&&typeof selectedImageFile!=="undefined")file=selectedImageFile;if(file&&!(await traceFileMatchesProof(file,proof)))file=null;if(!file){const source=proof.img_data_url||proof.img_preview_url||proof.thumb_data_url||"";if(/^data:image\//.test(source))file=dataUrlToFile(source,`trace-${id.slice(0,12)}.jpg`);}let artworkUrl="";if(file)artworkUrl=await uploadArtwork(file);const title=(options.title||proof.payload_text||"Untitled work").split(/\r?\n/)[0].slice(0,140);const caption=options.caption??$("#app_badge_mp")?.value??"";const result=await api("/api/works",{method:"POST",body:JSON.stringify({proof_id:id,title,caption,artwork_url:artworkUrl,thumbnail_url:artworkUrl,glyph_style:proof.glyph_style||"spiro_flow",is_public:true})});toast(result.already_published?"Proof already linked to creator profile":"Published to your creator profile");document.dispatchEvent(new CustomEvent("trace:social-work-published",{detail:{proof,work:result.work}}));traceProfileHistoryChanged(profileHandle());document.dispatchEvent(new CustomEvent("trace:proof-published",{detail:{proof,work:result.work}}));refreshNotificationBadge();return result.work;}catch(error){toast("Proof created, but social publishing failed: "+error.message,true);return null}finally{state.publishing.delete(id)}}
   async function syncLegacyHistory(){if(!requireAuth()||!state.deviceKeyLinked)return;const history=localHistory(profileHandle());if(!history.length){toast("No local proof history found");return;}toast("Linking local proof history…");let linked=0,failed=0;for(const entry of history.slice(0,30)){const proof=entry.proof||entry;try{const work=await publishProofToSocial(proof,{title:proof.payload_text||"Untitled work",caption:"Imported from local TRACE proof history"});if(work)linked++;}catch{failed++;}}toast(`Linked ${linked} proof${linked===1?"":"s"}${failed?` · ${failed} failed`:""}`,!!failed);renderCreator(profileHandle());}
 
   async function handleHash(){const hash=location.hash.replace(/^#/,"");if(!hash)return;if(hash.startsWith("creator/")){enterApp();showSocialView("social_profile",{handle:decodeURIComponent(hash.slice(8))});}else if(hash.startsWith("work/")){enterApp();showSocialView("work",{id:decodeURIComponent(hash.slice(5))});}else if(hash==="discover"){enterApp("discover")}else if(hash==="search"){enterApp("search")}}
