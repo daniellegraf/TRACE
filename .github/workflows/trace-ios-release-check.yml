@@ -1,0 +1,41 @@
+name: TRACE iOS release compile
+on:
+  push:
+    branches:
+      - release/app-store-20261229
+    paths:
+      - 'ios/**'
+      - '.github/workflows/trace-ios-release-check.yml'
+permissions:
+  contents: read
+concurrency:
+  group: trace-ios-release-check
+  cancel-in-progress: true
+jobs:
+  compile:
+    runs-on: macos-26
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Confirm required Xcode and SDK
+        run: |
+          xcodebuild -version
+          sdk="$(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "iOS SDK: $sdk"
+          test "${sdk%%.*}" -ge 26
+          xcrun --sdk iphonesimulator --show-sdk-version
+      - name: Compile for iPhone Simulator
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/TRACE.xcodeproj -scheme TRACE -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/trace-sim" CODE_SIGNING_ALLOWED=NO build
+      - name: Compile unsigned iPhone app
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/TRACE.xcodeproj -scheme TRACE -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/trace-device" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Confirm local products
+        run: |
+          test -f "$RUNNER_TEMP/trace-sim/Build/Products/Release-iphonesimulator/TRACE.app/TRACE"
+          test -f "$RUNNER_TEMP/trace-device/Build/Products/Release-iphoneos/TRACE.app/TRACE"
+          file "$RUNNER_TEMP/trace-device/Build/Products/Release-iphoneos/TRACE.app/TRACE"
